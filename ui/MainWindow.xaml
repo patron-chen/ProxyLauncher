@@ -1,0 +1,81 @@
+<Window x:Class="ProxyLauncherGui.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Style="{StaticResource LauncherWindow}" Title="应用启动器" Width="920" Height="650"
+        MinWidth="780" MinHeight="475" WindowStartupLocation="CenterScreen">
+    <Grid Margin="24,19,24,15">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <DockPanel Margin="0,0,0,18">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Content="添加 EXE" Style="{StaticResource PrimaryButton}" Click="AddExeClick" Margin="0,0,8,0" />
+                <Button Content="已安装应用" Click="AddInstalledClick" Margin="0,0,8,0" />
+                <Button Content="设置" Click="SettingsClick" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Image Width="31" Height="31" Source="/App.ico" Margin="0,0,9,0" />
+                <TextBlock Text="应用启动器" Margin="0,0,16,0" FontSize="25" FontWeight="SemiBold" VerticalAlignment="Center" />
+            </StackPanel>
+        </DockPanel>
+
+        <Border Grid.Row="1" BorderBrush="{StaticResource Stroke}" BorderThickness="1" CornerRadius="12" Background="#F8FAFC">
+            <Grid>
+                <TextBlock x:Name="EmptyText" Text="暂无快捷方式" Foreground="{StaticResource Muted}"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="17" />
+                <ScrollViewer x:Name="CardScroll" Padding="8" VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled">
+                    <ItemsControl x:Name="CardList">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Rows="{Binding Rows}" Columns="{Binding Columns}" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="5">
+                                    <Button Click="LaunchClick" Style="{StaticResource TileButton}" IsEnabled="{Binding CanLaunch}"
+                                            AutomationProperties.Name="{Binding Name}" ToolTip="{Binding Details}">
+                                        <StackPanel Margin="4,0,4,0">
+                                            <Image Width="38" Height="38" Margin="0,0,7,7" HorizontalAlignment="Center"
+                                                   Source="{Binding Image, TargetNullValue={StaticResource FallbackIcon}}" />
+                                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"
+                                                       TextAlignment="Center" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding Mode}" Foreground="{StaticResource Muted}"
+                                                       TextAlignment="Center" TextTrimming="CharacterEllipsis" FontSize="11" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Style="{StaticResource IconButton}" Content="⋯" HorizontalAlignment="Right"
+                                            VerticalAlignment="Top" Margin="0,3,3,0" FontSize="18" Click="OpenTileMenu"
+                                            AutomationProperties.Name="{Binding MenuName}" ToolTip="快捷方式选项">
+                                        <Button.ContextMenu>
+                                            <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                                <MenuItem Header="编辑" Click="EditClick" />
+                                                <MenuItem Header="向前移动" Click="MoveEarlierClick" IsEnabled="{Binding CanMoveEarlier}" />
+                                                <MenuItem Header="向后移动" Click="MoveLaterClick" IsEnabled="{Binding CanMoveLater}" />
+                                                <Separator />
+                                                <MenuItem Header="移除快捷方式" Click="RemoveClick" />
+                                            </ContextMenu>
+                                        </Button.ContextMenu>
+                                    </Button>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Grid>
+        </Border>
+
+        <DockPanel Grid.Row="2" Margin="0,12,0,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="12,0,0,0">
+                <Button x:Name="PreviousPage" Content="上一页" Click="PreviousClick" />
+                <TextBlock x:Name="PageNumber" VerticalAlignment="Center" Margin="10,0" Foreground="{StaticResource Muted}" />
+                <Button x:Name="NextPage" Content="下一页" Click="NextClick" />
+            </StackPanel>
+            <TextBlock x:Name="StatusText" VerticalAlignment="Center" Foreground="{StaticResource Muted}"
+                       TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+        </DockPanel>
+    </Grid>
+</Window>

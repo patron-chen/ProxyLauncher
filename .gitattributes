@@ -1,0 +1,14 @@
+*.cs text eol=crlf
+*.csproj text eol=crlf
+*.xaml text eol=crlf
+*.go text eol=crlf
+*.mod text eol=crlf
+*.sum text eol=crlf
+*.ps1 text eol=crlf
+*.psm1 text eol=crlf
+*.cpp text eol=crlf
+*.md text eol=crlf
+/.gitignore text eol=crlf
+/.gitattributes text eol=crlf
+/engine/native/third_party/** -text
+/engine/data/** -text

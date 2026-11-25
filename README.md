@@ -1,0 +1,28 @@
+# 应用启动器
+
+Windows x64 桌面快捷栏。打开 `dist/ProxyLauncherGui/ProxyLauncherGui.exe`，添加 EXE 或从当前用户的商店应用中选择。点击卡片启动，通过卡片右上角的菜单编辑、移动或移除。
+
+- 图标优先从 EXE 提取，再选用商店标志或通用图标。支持自选 ICO、PNG 和恢复自动图标。
+- 在「设置」中编辑默认代理、IANA 时区、BCP-47 语言及快捷栏行列。每个应用可逐项继承、自定义或关闭。代理支持 HTTP、HTTPS、SOCKS5，`主机:端口` 按 HTTP 处理。
+- 设置、布局和自选图标保存在 `%LOCALAPPDATA%\ProxyLauncherGui\settings.json`。
+
+## 启动设置
+
+- 普通 EXE 接收进程级配置。独立安装版的原生时区和语言适配面向 x64 目标，其他架构使用应用支持的环境值。Chromium 或 Electron 应用可在「启动参数」中启用兼容模式。
+- 商店应用通过 AUMID 定位当前已注册的版本。可验证入口的桌面 MSIX 接收进程环境。已适配的商店版 ChatGPT 和 Claude 保留页面时区、语言支持。「系统启动」卡片由 Windows 激活。
+- 代理作用取决于应用的网络实现。复用已有实例的应用需要完全退出后重新启动，才能应用新配置。应用参数每行一项，直接填写包含空格的值。
+
+## 构建与验证
+
+构建需要 .NET 10 SDK、Go、MSVC x64 工具和 Windows SDK。运行需要 .NET 10 Desktop Runtime x64 和 Visual C++ x64 Redistributable。
+
+```powershell
+.\build.ps1
+Push-Location engine
+go test ./...
+go vet ./...
+Pop-Location
+.\tools\test-engine.ps1
+```
+
+Go 启动核心来自 `codex-proxy-launcher` 的 `3912c2235c623622958fe379c4b0a0f7ebee306d`。其第三方许可记录在 [engine/THIRD_PARTY_NOTICES.md](engine/THIRD_PARTY_NOTICES.md)。

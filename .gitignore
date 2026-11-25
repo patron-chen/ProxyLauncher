@@ -1,0 +1,8 @@
+/dist/
+/ui/bin/
+/ui/obj/
+/engine/native/build/
+*.exe
+*.dll
+*.log
+*.user
