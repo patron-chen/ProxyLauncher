@@ -42,6 +42,13 @@
                     <local:SettingRow x:Name="ProxyRow" />
                     <local:SettingRow x:Name="TimezoneRow" />
                     <local:SettingRow x:Name="LanguageRow" />
+                    <WrapPanel x:Name="StrictChildInjectionRow" Margin="0,9,0,4"
+                               ToolTip="strictChildInjection 开启后，子进程无法应用原生时区或语言设置时会被终止。">
+                        <TextBlock Text="严格子进程注入" FontWeight="SemiBold" Margin="0,0,12,0" />
+                        <RadioButton x:Name="StrictInherit" GroupName="StrictChildInjection" Margin="0,0,12,0" />
+                        <RadioButton x:Name="StrictEnable" GroupName="StrictChildInjection" Content="开启" Margin="0,0,12,0" />
+                        <RadioButton x:Name="StrictDisable" GroupName="StrictChildInjection" Content="关闭" />
+                    </WrapPanel>
                     <Expander x:Name="Advanced" Header="启动参数" Margin="0,9,0,0">
                         <StackPanel Margin="0,7,0,0">
                             <TextBlock Text="每行一个参数，含空格的参数可直接填写。" Foreground="{StaticResource Muted}" Margin="0,0,0,5" />

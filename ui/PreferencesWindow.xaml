@@ -9,6 +9,9 @@
         <local:SettingRow x:Name="ProxyRow" />
         <local:SettingRow x:Name="TimezoneRow" />
         <local:SettingRow x:Name="LanguageRow" />
+        <CheckBox x:Name="StrictChildInjectionBox" Content="严格子进程注入（strictChildInjection）"
+                  Margin="0,10,0,0"
+                  ToolTip="开启后，独立 EXE 的子进程无法应用原生时区或语言设置时会被终止。" />
         <TextBlock Text="快捷栏布局" FontSize="19" FontWeight="SemiBold" Margin="0,18,0,8" />
         <StackPanel Orientation="Horizontal">
             <TextBox x:Name="RowsBox" Width="54" MaxLength="1" AutomationProperties.Name="行数" ToolTip="1–8" />

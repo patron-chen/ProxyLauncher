@@ -15,9 +15,10 @@ import (
 )
 
 type guiValues struct {
-	Proxy    string `json:"proxy"`
-	Timezone string `json:"timezone"`
-	Language string `json:"language"`
+	Proxy                string `json:"proxy"`
+	Timezone             string `json:"timezone"`
+	Language             string `json:"language"`
+	StrictChildInjection *bool  `json:"strictChildInjection,omitempty"`
 }
 
 type guiRequest struct {
@@ -64,6 +65,9 @@ func handleGUIRequest(request guiRequest, response *guiResponse) error {
 	options.Proxy = proxy
 	options.Timezone = request.Values.Timezone
 	options.Language = request.Values.Language
+	if request.Values.StrictChildInjection != nil {
+		options.StrictChildInjection = *request.Values.StrictChildInjection
+	}
 	if err := settings.Prepare(&options); err != nil {
 		return fmt.Errorf("时区或语言无效：%w", err)
 	}
@@ -73,7 +77,12 @@ func handleGUIRequest(request guiRequest, response *guiResponse) error {
 		return err
 	}
 	if request.Operation == "validate" {
-		response.Values = &guiValues{options.Proxy, options.Timezone, options.Language}
+		response.Values = &guiValues{
+			Proxy:                options.Proxy,
+			Timezone:             options.Timezone,
+			Language:             options.Language,
+			StrictChildInjection: &options.StrictChildInjection,
+		}
 		return nil
 	}
 

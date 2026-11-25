@@ -6,20 +6,25 @@ namespace ProxyLauncherGui;
 
 internal sealed record LaunchValues(string Proxy, string Timezone, string Language)
 {
+    public bool StrictChildInjection { get; init; } = true;
     public static LaunchValues Initial { get; } = new("socks5://127.0.0.1:1080", "America/Los_Angeles", "en-US");
 }
 
-internal sealed record AppOverrides(string? Proxy = null, string? Timezone = null, string? Language = null)
+internal sealed record AppOverrides(string? Proxy = null, string? Timezone = null, string? Language = null,
+    bool? StrictChildInjection = null)
 {
     public LaunchValues Resolve(LaunchValues defaults)
     {
-        return new(Proxy ?? defaults.Proxy, Timezone ?? defaults.Timezone, Language ?? defaults.Language);
+        return new(Proxy ?? defaults.Proxy, Timezone ?? defaults.Timezone, Language ?? defaults.Language)
+        {
+            StrictChildInjection = StrictChildInjection ?? defaults.StrictChildInjection
+        };
     }
 
     public AppOverrides Normalize(LaunchValues validated)
     {
         return new(Proxy is null ? null : validated.Proxy, Timezone is null ? null : validated.Timezone,
-            Language is null ? null : validated.Language);
+            Language is null ? null : validated.Language, StrictChildInjection);
     }
 }
 

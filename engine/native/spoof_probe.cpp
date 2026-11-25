@@ -11,6 +11,7 @@ int wmain(int argc, wchar_t** argv)
     const bool write_file = argc == 3 && wcscmp(argv[1], L"--result") == 0;
     std::wofstream result_file;
     wchar_t proxy[256]{};
+    wchar_t strict_child_injection[8]{};
     if (write_file)
     {
         result_file.open(std::filesystem::path(argv[2]));
@@ -19,6 +20,7 @@ int wmain(int argc, wchar_t** argv)
             return 3;
         }
         GetEnvironmentVariableW(L"HTTPS_PROXY", proxy, ARRAYSIZE(proxy));
+        GetEnvironmentVariableW(L"CPL_SPOOF_STRICT_CHILD_INJECTION", strict_child_injection, ARRAYSIZE(strict_child_injection));
     }
     std::wostream& output = write_file ? result_file : std::wcout;
     SYSTEMTIME utc{}, local{};
@@ -47,6 +49,7 @@ int wmain(int argc, wchar_t** argv)
                << L"  \"userLocale\": \"" << user_locale << L"\",\n"
                << L"  \"systemLocale\": \"" << system_locale << L"\",\n"
                << L"  \"proxy\": \"" << proxy << L"\",\n"
+               << L"  \"strictChildInjection\": \"" << strict_child_injection << L"\",\n"
                << L"  \"userLCID\": " << GetUserDefaultLCID() << L",\n"
                << L"  \"userUILanguage\": " << GetUserDefaultUILanguage() << L"\n"
                << L"}\n";

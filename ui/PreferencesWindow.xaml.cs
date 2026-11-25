@@ -17,6 +17,7 @@ public partial class PreferencesWindow : Window
         ProxyRow.Configure("代理", "socks5://127.0.0.1:1080", initial.Defaults.Proxy, allowInherit: false);
         TimezoneRow.Configure("时区", "America/Los_Angeles", initial.Defaults.Timezone, allowInherit: false);
         LanguageRow.Configure("语言", "zh-HK、en-US", initial.Defaults.Language, allowInherit: false);
+        StrictChildInjectionBox.IsChecked = initial.Defaults.StrictChildInjection;
         RowsBox.Text = initial.Rows.ToString();
         ColumnsBox.Text = initial.Columns.ToString();
         Loaded += LoadSuggestions;
@@ -40,7 +41,10 @@ public partial class PreferencesWindow : Window
         ErrorText.Text = string.Empty;
         try
         {
-            var values = new LaunchValues(ProxyRow.Read()!, TimezoneRow.Read()!, LanguageRow.Read()!);
+            var values = new LaunchValues(ProxyRow.Read()!, TimezoneRow.Read()!, LanguageRow.Read()!)
+            {
+                StrictChildInjection = StrictChildInjectionBox.IsChecked == true
+            };
             var rows = ReadSize(RowsBox.Text, "行数");
             var columns = ReadSize(ColumnsBox.Text, "列数");
             var validated = await _engine.ValidateAsync(values);

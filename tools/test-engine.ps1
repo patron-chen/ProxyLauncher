@@ -53,16 +53,18 @@ try
     $env:HTTPS_PROXY = 'http://127.0.0.1:9999'
     $baseline = Invoke-Probe 'baseline' $null -direct $true
     $default = Invoke-Probe 'default' @{ proxy = 'socks5://127.0.0.1:1080'; timezone = 'America/Los_Angeles'; language = 'en-US' }
-    $custom = Invoke-Probe 'custom' @{ proxy = 'http://127.0.0.1:8888'; timezone = 'Europe/London'; language = 'en-GB' }
+    $custom = Invoke-Probe 'custom' @{ proxy = 'http://127.0.0.1:8888'; timezone = 'Europe/London'; language = 'en-GB'; strictChildInjection = $false }
     $off = Invoke-Probe 'off' @{ proxy = ''; timezone = ''; language = '' }
 
     if ($default.proxy -ne 'socks5://127.0.0.1:1080' -or $default.timezoneKey -ne 'Pacific Standard Time' -or
-        $default.winterLocalHour -ne 4 -or $default.summerLocalHour -ne 5 -or $default.userLocale -ne 'en-US')
+        $default.winterLocalHour -ne 4 -or $default.summerLocalHour -ne 5 -or $default.userLocale -ne 'en-US' -or
+        $default.strictChildInjection -ne '1')
     {
         throw 'Default values did not reach the probe.'
     }
     if ($custom.proxy -ne 'http://127.0.0.1:8888' -or $custom.timezoneKey -ne 'GMT Standard Time' -or
-        $custom.winterLocalHour -ne 12 -or $custom.summerLocalHour -ne 13 -or $custom.userLocale -ne 'en-GB')
+        $custom.winterLocalHour -ne 12 -or $custom.summerLocalHour -ne 13 -or $custom.userLocale -ne 'en-GB' -or
+        $custom.strictChildInjection -ne '0')
     {
         throw 'Custom values did not reach the probe.'
     }

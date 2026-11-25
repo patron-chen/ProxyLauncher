@@ -37,6 +37,10 @@ public partial class ProfileWindow : Window
         ProxyRow.Configure("代理", "socks5://127.0.0.1:1080", profile.Overrides.Proxy, defaults.Proxy);
         TimezoneRow.Configure("时区", "America/Los_Angeles", profile.Overrides.Timezone, defaults.Timezone);
         LanguageRow.Configure("语言", "zh-HK、en-US", profile.Overrides.Language, defaults.Language);
+        StrictInherit.Content = defaults.StrictChildInjection ? "继承默认（开启）" : "继承默认（关闭）";
+        StrictInherit.IsChecked = profile.Overrides.StrictChildInjection is null;
+        StrictEnable.IsChecked = profile.Overrides.StrictChildInjection is true;
+        StrictDisable.IsChecked = profile.Overrides.StrictChildInjection is false;
         RefreshTarget();
         Loaded += OnLoaded;
     }
@@ -129,6 +133,7 @@ public partial class ProfileWindow : Window
         var supportsOptions = SupportsOptions;
         LaunchOptions.Visibility = supportsOptions ? Visibility.Visible : Visibility.Collapsed;
         ChromiumBox.Visibility = _target.Executable is not null ? Visibility.Visible : Visibility.Collapsed;
+        StrictChildInjectionRow.Visibility = ChromiumBox.Visibility;
         MinHeight = supportsOptions ? 420 : 320;
         if (!supportsOptions || Height < MinHeight)
         {
@@ -206,7 +211,8 @@ public partial class ProfileWindow : Window
             var chromium = ChromiumBox.IsChecked == true;
             if (SupportsOptions)
             {
-                overrides = new(ProxyRow.Read(), TimezoneRow.Read(), LanguageRow.Read());
+                bool? strictChildInjection = StrictInherit.IsChecked == true ? null : StrictEnable.IsChecked == true;
+                overrides = new(ProxyRow.Read(), TimezoneRow.Read(), LanguageRow.Read(), strictChildInjection);
                 // Use an argument per line so paths and values with spaces stay together.
                 arguments = [.. ArgumentsBox.Text.Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries)];
                 var validated = await _engine.ValidateAsync(overrides.Resolve(_defaults), arguments, _installed?.Chromium ?? chromium);

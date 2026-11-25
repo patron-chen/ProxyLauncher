@@ -37,6 +37,9 @@
                             <DataTemplate>
                                 <Grid Margin="5">
                                     <Button Click="LaunchClick" Style="{StaticResource TileButton}" IsEnabled="{Binding CanLaunch}"
+                                            PreviewMouseLeftButtonDown="TileMouseDown" PreviewMouseLeftButtonUp="TileMouseUp"
+                                            PreviewMouseMove="TileMouseMove" AllowDrop="True" DragOver="ShortcutDragOver"
+                                            DragLeave="ShortcutDragLeave" Drop="ShortcutDrop"
                                             AutomationProperties.Name="{Binding Name}" ToolTip="{Binding Details}">
                                         <StackPanel Margin="4,0,4,0">
                                             <Image Width="38" Height="38" Margin="0,0,7,7" HorizontalAlignment="Center"
@@ -70,9 +73,11 @@
 
         <DockPanel Grid.Row="2" Margin="0,12,0,0">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="12,0,0,0">
-                <Button x:Name="PreviousPage" Content="上一页" Click="PreviousClick" />
+                <Button x:Name="PreviousPage" Content="上一页" Click="PreviousClick" ToolTip="拖入卡片可移到上一页"
+                        AllowDrop="True" DragOver="ShortcutDragOver" DragLeave="ShortcutDragLeave" Drop="ShortcutDrop" />
                 <TextBlock x:Name="PageNumber" VerticalAlignment="Center" Margin="10,0" Foreground="{StaticResource Muted}" />
-                <Button x:Name="NextPage" Content="下一页" Click="NextClick" />
+                <Button x:Name="NextPage" Content="下一页" Click="NextClick" ToolTip="拖入卡片可移到下一页"
+                        AllowDrop="True" DragOver="ShortcutDragOver" DragLeave="ShortcutDragLeave" Drop="ShortcutDrop" />
             </StackPanel>
             <TextBlock x:Name="StatusText" VerticalAlignment="Center" Foreground="{StaticResource Muted}"
                        TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />

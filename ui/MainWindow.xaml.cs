@@ -2,18 +2,23 @@ using System.ComponentModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 
 namespace ProxyLauncherGui;
 
 public partial class MainWindow : Window
 {
+    private const string ShortcutDragFormat = "ProxyLauncherGui.Shortcut";
     private readonly SettingsStore _store;
     private readonly EngineClient _engine = new();
     private readonly InstalledAppsCatalog _catalog = new();
     private readonly HashSet<Guid> _starting = [];
     private LauncherSettings _settings;
     private int _page;
+    private (Button Button, Point Position)? _dragStart;
+    private Guid? _draggedShortcut;
+    private Button? _dropTarget;
 
     internal MainWindow(SettingsStore store, LauncherSettings settings)
     {
@@ -200,20 +205,139 @@ public partial class MainWindow : Window
         }
     }
 
-    private void MoveEarlierClick(object sender, RoutedEventArgs e) => Move(sender, -1);
-    private void MoveLaterClick(object sender, RoutedEventArgs e) => Move(sender, 1);
+    private void TileMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        _dragStart = ((Button)sender, e.GetPosition(this));
+    }
 
-    private void Move(object sender, int change)
+    private void TileMouseUp(object sender, MouseButtonEventArgs e) => _dragStart = null;
+
+    private void TileMouseMove(object sender, MouseEventArgs e)
+    {
+        if (_dragStart is not { } start || start.Button != sender || e.LeftButton != MouseButtonState.Pressed)
+        {
+            return;
+        }
+
+        var delta = e.GetPosition(this) - start.Position;
+        if (Math.Abs(delta.X) < SystemParameters.MinimumHorizontalDragDistance
+            && Math.Abs(delta.Y) < SystemParameters.MinimumVerticalDragDistance)
+        {
+            return;
+        }
+
+        var profile = ((AppTile)start.Button.DataContext).Profile;
+        _dragStart = null;
+        _draggedShortcut = profile.Id;
+        e.Handled = true;
+        // Clear the button's pressed state so releasing a dragged shortcut cannot launch it.
+        start.Button.ReleaseMouseCapture();
+        try
+        {
+            DragDrop.DoDragDrop(start.Button, new DataObject(ShortcutDragFormat, profile.Id.ToString()), DragDropEffects.Move);
+        }
+        finally
+        {
+            _draggedShortcut = null;
+            HighlightDropTarget(null);
+        }
+    }
+
+    private void ShortcutDragOver(object sender, DragEventArgs e)
+    {
+        var target = (Button)sender;
+        var canMove = TryDropPosition(target, e, out _, out _);
+        HighlightDropTarget(canMove ? target : null);
+        e.Effects = canMove ? DragDropEffects.Move : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private void ShortcutDragLeave(object sender, DragEventArgs e)
+    {
+        if (sender == _dropTarget)
+        {
+            HighlightDropTarget(null);
+        }
+    }
+
+    private void ShortcutDrop(object sender, DragEventArgs e)
+    {
+        var canMove = TryDropPosition((Button)sender, e, out var index, out var destination);
+        e.Effects = canMove && MoveShortcut(index, destination) ? DragDropEffects.Move : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private bool TryDropPosition(Button target, DragEventArgs e, out int index, out int destination)
+    {
+        index = -1;
+        destination = -1;
+        if (_draggedShortcut is not { } shortcut || !e.Data.GetDataPresent(ShortcutDragFormat, autoConvert: false))
+        {
+            return false;
+        }
+
+        index = IndexOfShortcut(shortcut);
+        if (index < 0)
+        {
+            return false;
+        }
+
+        if (target.DataContext is AppTile tile)
+        {
+            destination = IndexOfShortcut(tile.Profile.Id);
+        }
+        else
+        {
+            var adjacentPage = _page + (target == PreviousPage ? -1 : 1);
+            if (adjacentPage >= 0 && adjacentPage < PageCount)
+            {
+                destination = Math.Min(adjacentPage * PageSize + index % PageSize, _settings.Apps.Length - 1);
+            }
+        }
+
+        return destination >= 0 && destination != index;
+    }
+
+    private void HighlightDropTarget(Button? target)
+    {
+        if (_dropTarget != target)
+        {
+            _dropTarget?.ClearValue(BackgroundProperty);
+            _dropTarget = target;
+            _dropTarget?.SetCurrentValue(BackgroundProperty, FindResource("Hover"));
+        }
+    }
+
+    private void MoveEarlierClick(object sender, RoutedEventArgs e) => MoveRelative(sender, -1);
+    private void MoveLaterClick(object sender, RoutedEventArgs e) => MoveRelative(sender, 1);
+
+    private int IndexOfShortcut(Guid id) => Array.FindIndex(_settings.Apps, item => item.Id == id);
+
+    private void MoveRelative(object sender, int change)
     {
         var profile = ((AppTile)((FrameworkElement)sender).DataContext).Profile;
-        var index = Array.FindIndex(_settings.Apps, item => item.Id == profile.Id);
-        var destination = index + change;
-        if (index >= 0 && destination >= 0 && destination < _settings.Apps.Length)
+        var index = IndexOfShortcut(profile.Id);
+        MoveShortcut(index, index + change);
+    }
+
+    private bool MoveShortcut(int index, int destination)
+    {
+        if (index < 0 || destination < 0 || destination >= _settings.Apps.Length || destination == index)
         {
-            var apps = _settings.Apps.ToArray();
-            (apps[index], apps[destination]) = (apps[destination], apps[index]);
-            Save(_settings with { Apps = apps }, destination / PageSize);
+            return false;
         }
+
+        var apps = _settings.Apps.ToList();
+        var profile = apps[index];
+        apps.RemoveAt(index);
+        apps.Insert(destination, profile);
+        if (!Save(_settings with { Apps = [.. apps] }, destination / PageSize))
+        {
+            return false;
+        }
+
+        SetStatus($"已移动「{profile.Name}」");
+        return true;
     }
 
     private void PreviousClick(object sender, RoutedEventArgs e)
@@ -274,11 +398,11 @@ public partial class MainWindow : Window
             {
                 if (_mode is "系统启动" or "应用不可用")
                 {
-                    return $"{Name}\n{Profile.Target.Location}\n{_mode}";
+                    return $"{Name}\n{Profile.Target.Location}\n{_mode}\n拖动卡片调整顺序";
                 }
 
                 var values = Profile.Overrides.Resolve(defaults);
-                return $"{Name}\n{Profile.Target.Location}\n代理 · {ValueLabel(values.Proxy)}\n时区 · {ValueLabel(values.Timezone)}\n语言 · {ValueLabel(values.Language)}";
+                return $"{Name}\n{Profile.Target.Location}\n代理 · {ValueLabel(values.Proxy)}\n时区 · {ValueLabel(values.Timezone)}\n语言 · {ValueLabel(values.Language)}\n拖动卡片调整顺序";
             }
         }
 

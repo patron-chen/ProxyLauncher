@@ -17,9 +17,32 @@ func TestGUIValidationPreservesExplicitOffAndNormalizesProxy(t *testing.T) {
 	if err := json.Unmarshal(output.Bytes(), &response); err != nil {
 		t.Fatal(err)
 	}
-	want := guiValues{Proxy: "http://127.0.0.1:8080"}
-	if response.Error != "" || response.Values == nil || *response.Values != want {
+	values := response.Values
+	if response.Error != "" || values == nil || values.Proxy != "http://127.0.0.1:8080" ||
+		values.Timezone != "" || values.Language != "" {
 		t.Fatalf("response %s does not preserve explicitly disabled values", &output)
+	}
+}
+
+func TestGUIValidationPreservesStrictChildInjection(t *testing.T) {
+	for _, test := range []struct {
+		name  string
+		value *bool
+		want  bool
+	}{
+		{name: "omitted", want: true},
+		{name: "disabled", value: new(bool)},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			request := guiRequest{Operation: "validate", Values: guiValues{StrictChildInjection: test.value}}
+			var response guiResponse
+			if err := handleGUIRequest(request, &response); err != nil {
+				t.Fatal(err)
+			}
+			if got := response.Values.StrictChildInjection; got == nil || *got != test.want {
+				t.Fatalf("strictChildInjection did not preserve %s", test.name)
+			}
+		})
 	}
 }
 
