@@ -2,6 +2,7 @@ package launcher
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/url"
@@ -32,9 +33,12 @@ type guiRequest struct {
 
 type guiResponse struct {
 	Error     string     `json:"error,omitempty"`
+	ErrorCode string     `json:"errorCode,omitempty"`
 	Values    *guiValues `json:"values,omitempty"`
 	Timezones []string   `json:"timezones,omitempty"`
 }
+
+var errTargetAlreadyRunning = errors.New("target application is already running")
 
 // RunGUI receives one local request. A private pipe keeps the settings out of
 // the engine's own process arguments and independent of legacy config files.
@@ -44,9 +48,17 @@ func RunGUI(input io.Reader, output io.Writer) error {
 	if err := json.NewDecoder(input).Decode(&request); err != nil {
 		response.Error = "无法读取启动请求"
 	} else if err := handleGUIRequest(request, &response); err != nil {
-		response.Error = err.Error()
+		response = guiErrorResponse(err)
 	}
 	return json.NewEncoder(output).Encode(response)
+}
+
+func guiErrorResponse(err error) guiResponse {
+	result := guiResponse{Error: err.Error()}
+	if errors.Is(err, errTargetAlreadyRunning) {
+		result.ErrorCode = "target_already_running"
+	}
+	return result
 }
 
 func handleGUIRequest(request guiRequest, response *guiResponse) error {

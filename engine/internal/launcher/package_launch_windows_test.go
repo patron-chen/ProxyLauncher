@@ -51,6 +51,33 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
+func TestPackageLaunchReportsRunningTargetBeforeActivation(t *testing.T) {
+	p := newPackageLauncher(discovery.NewResolver(nil))
+	const packageName = "ProxyLauncherProbe_1.0.0.0_x64__testpublisher"
+	p.apps.RegisteredPackageNames = func(string) ([]string, error) {
+		return []string{packageName}, nil
+	}
+	exe := filepath.Join(t.TempDir(), "WindowsApps", packageName, "probe.exe")
+	p.targetRunning = func(path string) (bool, uint32, error) {
+		if path != exe {
+			t.Fatalf("checked %q, want %q", path, exe)
+		}
+		return true, 2572, nil
+	}
+	p.helperExecutable = func() (string, error) {
+		t.Fatal("requested an activation helper for a running target")
+		return "", nil
+	}
+
+	err := p.Launch("ProxyLauncherProbe_testpublisher!App", []string{exe}, nil, false)
+	if !errors.Is(err, errTargetAlreadyRunning) {
+		t.Fatalf("expected a running-target error, got %v", err)
+	}
+	if reply := guiErrorResponse(err); reply.ErrorCode != "target_already_running" || !strings.Contains(reply.Error, "pid 2572") {
+		t.Fatalf("unexpected GUI error response: %+v", reply)
+	}
+}
+
 func TestPackageDebuggerIDsRejectAmbiguousTargets(t *testing.T) {
 	pid, tid, err := parsePackageDebuggerIDs([]string{"-p", "123", "-tid", "456"})
 	if err != nil || pid != 123 || tid != 456 {

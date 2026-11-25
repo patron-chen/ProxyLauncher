@@ -136,7 +136,15 @@ public partial class MainWindow : Window
                     ?? throw new InvalidOperationException("该商店应用当前用户未安装。请编辑快捷方式重新选择。");
                 if (installed is { SupportsOptions: true, Executable: { } packagedExe })
                 {
-                    await _engine.LaunchAsync(packagedExe, appId, values, app.Arguments, installed.Chromium);
+                    try
+                    {
+                        await _engine.LaunchAsync(packagedExe, appId, values, app.Arguments, installed.Chromium);
+                    }
+                    catch (TargetAlreadyRunningException)
+                    {
+                        await OfferOpenRunningAppAsync(app.Name, installed);
+                        return;
+                    }
                 }
                 else
                 {
@@ -162,6 +170,18 @@ public partial class MainWindow : Window
             {
                 visible.FirstOrDefault(item => item.Profile.Id == app.Id)?.SetStarting(false);
             }
+        }
+    }
+
+    private async Task OfferOpenRunningAppAsync(string name, InstalledApp app)
+    {
+        var message = $"「{name}」已在运行。完全退出后，从启动器重新打开即可应用新配置。";
+        SetStatus(message);
+        if (MessageBox.Show(this, message + "\n\n现在打开已运行的应用？", "应用已在运行",
+            MessageBoxButton.YesNo, MessageBoxImage.Information, MessageBoxResult.No) == MessageBoxResult.Yes)
+        {
+            await app.LaunchWithWindowsAsync();
+            SetStatus($"已打开「{name}」。当前实例沿用启动时的配置。");
         }
     }
 

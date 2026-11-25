@@ -134,7 +134,7 @@ func (p *packageLauncher) launch(appID string, command, env []string, wait, page
 	if running, pid, err := p.targetRunning(target); err != nil {
 		return err
 	} else if running {
-		return fmt.Errorf("target application is already running (pid %d); close it completely before applying proxy environment or spoofing", pid)
+		return fmt.Errorf("%w (pid %d); close it completely before applying proxy environment or spoofing", errTargetAlreadyRunning, pid)
 	}
 	self, err := p.helperExecutable()
 	if err != nil {

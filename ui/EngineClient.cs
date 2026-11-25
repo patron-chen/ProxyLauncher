@@ -6,6 +6,10 @@ using System.Text.Json;
 
 namespace ProxyLauncherGui;
 
+internal sealed class TargetAlreadyRunningException(string message) : InvalidOperationException(message)
+{
+}
+
 internal sealed class EngineClient
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
@@ -71,6 +75,11 @@ internal sealed class EngineClient
 
         var result = JsonSerializer.Deserialize<EngineResponse>(json, JsonOptions)
             ?? throw new InvalidOperationException("无法读取启动核心响应。");
+        if (result.ErrorCode == "target_already_running")
+        {
+            throw new TargetAlreadyRunningException(result.Error ?? "目标应用已在运行。");
+        }
+
         if (!string.IsNullOrWhiteSpace(result.Error))
         {
             throw new InvalidOperationException(result.Error);
@@ -82,5 +91,5 @@ internal sealed class EngineClient
     private sealed record EngineRequest(string Operation, LaunchValues? Values = null, string? Executable = null,
         string? PackageAppId = null, bool Chromium = false, string[]? Arguments = null);
 
-    private sealed record EngineResponse(string? Error, LaunchValues? Values, string[]? Timezones);
+    private sealed record EngineResponse(string? Error, string? ErrorCode, LaunchValues? Values, string[]? Timezones);
 }
