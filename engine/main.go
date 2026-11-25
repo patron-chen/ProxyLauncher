@@ -7,7 +7,7 @@ import (
 	"codex-proxy-launcher/internal/launcher"
 )
 
-// Set by build.ps1; keep this symbol stable for dedicated launchers.
+// Set by build.bat for dedicated launchers.
 var builtInDefaultApp string
 
 func main() {

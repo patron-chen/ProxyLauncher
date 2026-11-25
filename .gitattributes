@@ -4,9 +4,7 @@
 *.go text eol=crlf
 *.mod text eol=crlf
 *.sum text eol=crlf
-*.ps1 text eol=crlf
-*.psm1 text eol=crlf
-*.cmd text eol=crlf
+*.bat text eol=crlf
 *.cpp text eol=crlf
 *.md text eol=crlf
 /.gitignore text eol=crlf

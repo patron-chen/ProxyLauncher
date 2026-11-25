@@ -15,21 +15,20 @@ Windows x64 桌面快捷栏。双击 `ProxyLauncherGui.exe`，添加 EXE 或从�
 
 ## 一键打包
 
-双击 `package.cmd`。脚本构建并校验 Windows x64 ZIP，在 `dist` 中生成 `ProxyLauncherGui-win-x64.zip` 和同名 `.sha256` 文件。解压后双击 `ProxyLauncherGui/ProxyLauncherGui.exe`。
+双击 `package.bat`。脚本构建并校验 Windows x64 ZIP，在 `dist` 中生成 `ProxyLauncherGui-win-x64.zip` 和同名 `.sha256` 文件。解压后双击 `ProxyLauncherGui/ProxyLauncherGui.exe`。
 
-命令行也可运行 `.\package.ps1`。通过 `-Output 'dist\自定义名称.zip'` 指定文件名，相对路径以项目根目录为基准。
+通过 `package.bat -Output "dist\自定义名称.zip"` 指定文件名，相对路径以项目根目录为基准。
 
 ## 构建与验证
 
 构建和打包需要 .NET 10 SDK、Go、MSVC x64 工具和 Windows SDK。运行需要 .NET 10 Desktop Runtime x64 和 Visual C++ x64 Redistributable。直接构建的程序位于 `dist/ProxyLauncherGui`。
 
-```powershell
-.\build.ps1
-Push-Location engine
-go test ./...
-go vet ./...
-Pop-Location
-.\tools\test-engine.ps1
+```bat
+build.bat
+tools\test-engine.bat
+engine\tools\test-native-spoof.bat
 ```
+
+可用 `engine\tools\generate-windows-zones.bat` 更新时区表，并通过 `engine\build.bat -Icon 文件.png` 生成带自选图标的启动核心。
 
 Go 启动核心来自 `codex-proxy-launcher` 的 `3912c2235c623622958fe379c4b0a0f7ebee306d`。其第三方许可记录在 [engine/THIRD_PARTY_NOTICES.md](engine/THIRD_PARTY_NOTICES.md)。

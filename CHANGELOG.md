@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- 构建、打包、测试和生成脚本统一为 BAT，直接从 Windows 命令提示符运行。
 - 新增一键打包脚本，生成并校验 Windows x64 ZIP 和 SHA-256 文件。
 - 支持拖拽快捷方式排序及移到相邻页，并保存顺序。
 - 在全局和独立 EXE 设置中提供 `strictChildInjection`，兼容旧配置的默认开启行为。
