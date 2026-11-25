@@ -12,6 +12,7 @@ public partial class PreferencesWindow : Window
     internal PreferencesWindow(LauncherSettings initial, EngineClient engine)
     {
         InitializeComponent();
+        ThemeManager.Attach(this);
         _initial = initial;
         _engine = engine;
         ProxyRow.Configure("代理", "socks5://127.0.0.1:1080", initial.Defaults.Proxy, allowInherit: false);
@@ -20,6 +21,12 @@ public partial class PreferencesWindow : Window
         StrictChildInjectionBox.IsChecked = initial.Defaults.StrictChildInjection;
         RowsBox.Text = initial.Rows.ToString();
         ColumnsBox.Text = initial.Columns.ToString();
+
+        var themeMode = ThemeManager.NormalizeMode(initial.Theme);
+        ThemeSystemRadio.IsChecked = themeMode == ThemeManager.SystemMode;
+        ThemeLightRadio.IsChecked = themeMode == ThemeManager.LightMode;
+        ThemeDarkRadio.IsChecked = themeMode == ThemeManager.DarkMode;
+
         Loaded += LoadSuggestions;
     }
 
@@ -47,12 +54,18 @@ public partial class PreferencesWindow : Window
             };
             var rows = ReadSize(RowsBox.Text, "行数");
             var columns = ReadSize(ColumnsBox.Text, "列数");
+            var theme = ThemeLightRadio.IsChecked == true
+                ? ThemeManager.LightMode
+                : ThemeDarkRadio.IsChecked == true
+                    ? ThemeManager.DarkMode
+                    : ThemeManager.SystemMode;
             var validated = await _engine.ValidateAsync(values);
             Result = _initial with
             {
                 Defaults = validated,
                 Rows = rows,
-                Columns = columns
+                Columns = columns,
+                Theme = theme
             };
             if (IsLoaded)
             {

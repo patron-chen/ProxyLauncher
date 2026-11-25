@@ -46,10 +46,11 @@ internal sealed record AppTarget(string? Executable, string? AppUserModelId)
 internal sealed record AppProfile(Guid Id, string Name, AppTarget Target, byte[]? CustomIcon,
     string[] Arguments, AppOverrides Overrides, bool Chromium);
 
-internal sealed record LauncherSettings(LaunchValues Defaults, int Rows, int Columns, AppProfile[] Apps)
+internal sealed record LauncherSettings(LaunchValues Defaults, int Rows, int Columns, AppProfile[] Apps,
+    string? Theme = null)
 {
     public const int MaxGridSize = 8;
-    public static LauncherSettings Initial { get; } = new(LaunchValues.Initial, 3, 4, []);
+    public static LauncherSettings Initial { get; } = new(LaunchValues.Initial, 3, 4, [], ThemeManager.SystemMode);
 }
 
 internal sealed class SettingsStore
@@ -83,7 +84,7 @@ internal sealed class SettingsStore
                 throw new InvalidDataException("设置文件包含无效的应用或布局。");
             }
 
-            return settings;
+            return settings with { Theme = ThemeManager.NormalizeMode(settings.Theme) };
         }
         catch (FileNotFoundException)
         {

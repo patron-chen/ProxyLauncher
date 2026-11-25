@@ -23,6 +23,8 @@ public partial class App : Application
 
             var store = new SettingsStore();
             var settings = store.Read();
+            ThemeManager.StartSystemThemeListener();
+            ThemeManager.Apply(settings.Theme);
             ShutdownMode = ShutdownMode.OnMainWindowClose;
             MainWindow = new MainWindow(store, settings);
             MainWindow.Show();
@@ -37,6 +39,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        ThemeManager.StopSystemThemeListener();
         _instance?.Dispose();
         base.OnExit(e);
     }

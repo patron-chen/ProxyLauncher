@@ -21,6 +21,7 @@ public partial class ProfileWindow : Window
         EngineClient engine, InstalledApp? installed)
     {
         InitializeComponent();
+        ThemeManager.Attach(this);
         Title = isNew ? "添加应用" : "编辑应用";
         _initial = profile;
         _target = profile.Target;
@@ -134,10 +135,10 @@ public partial class ProfileWindow : Window
         LaunchOptions.Visibility = supportsOptions ? Visibility.Visible : Visibility.Collapsed;
         ChromiumBox.Visibility = _target.Executable is not null ? Visibility.Visible : Visibility.Collapsed;
         StrictChildInjectionRow.Visibility = ChromiumBox.Visibility;
-        MinHeight = supportsOptions ? 420 : 320;
+        MinHeight = supportsOptions ? 480 : 360;
         if (!supportsOptions || Height < MinHeight)
         {
-            Height = supportsOptions ? 690 : 350;
+            Height = supportsOptions ? 760 : 420;
         }
     }
 

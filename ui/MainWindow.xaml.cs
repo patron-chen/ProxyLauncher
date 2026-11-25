@@ -4,6 +4,8 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Shapes;
+using Path = System.IO.Path;
 
 namespace ProxyLauncherGui;
 
@@ -23,13 +25,45 @@ public partial class MainWindow : Window
     internal MainWindow(SettingsStore store, LauncherSettings settings)
     {
         InitializeComponent();
+        ThemeManager.Attach(this);
+        ThemeManager.ThemeChanged += OnThemeChanged;
         _store = store;
         _settings = settings;
+        UpdateThemeButton();
         RenderPage();
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        ThemeManager.ThemeChanged -= OnThemeChanged;
+        base.OnClosed(e);
     }
 
     private int PageSize => _settings.Rows * _settings.Columns;
     private int PageCount => Math.Max(1, (_settings.Apps.Length + PageSize - 1) / PageSize);
+
+    private void OnThemeChanged(object? sender, EventArgs e)
+    {
+        UpdateThemeButton();
+    }
+
+    private void UpdateThemeButton()
+    {
+        var isDark = ThemeManager.IsDarkActive();
+        ThemeIcon.Data = TryFindResource(isDark ? "IconThemeDark" : "IconThemeLight") as Geometry;
+        ThemeButton.ToolTip = isDark ? "当前：深色主题（点击切换到浅色）" : "当前：浅色主题（点击切换到深色）";
+    }
+
+    private void ThemeToggleClick(object sender, RoutedEventArgs e)
+    {
+        var next = ThemeManager.ToggleLightDark(_settings.Theme);
+        ThemeManager.Apply(next);
+        if (Save(_settings with { Theme = next }, _page))
+        {
+            UpdateThemeButton();
+            SetStatus($"已切换外观主题：{ThemeManager.GetModeLabel(next)}");
+        }
+    }
 
     private void RenderPage()
     {
@@ -42,7 +76,10 @@ public partial class MainWindow : Window
         CardList.ItemsSource = tiles;
         CardScroll.ScrollToTop();
         CardScroll.Visibility = tiles.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        EmptyText.Visibility = tiles.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        EmptyState.Visibility = tiles.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        SummaryText.Text = _settings.Apps.Length == 0
+            ? "独立代理 · 时区 · 语言环境启动"
+            : $"共 {_settings.Apps.Length} 个快捷方式 · {_settings.Rows}×{_settings.Columns} 布局";
         PageNumber.Text = $"{_page + 1} / {PageCount}";
         PreviousPage.IsEnabled = _page > 0;
         NextPage.IsEnabled = _page + 1 < PageCount;
@@ -110,9 +147,14 @@ public partial class MainWindow : Window
     private void SettingsClick(object sender, RoutedEventArgs e)
     {
         var dialog = new PreferencesWindow(_settings, _engine) { Owner = this };
-        if (dialog.ShowDialog() == true && dialog.Result is { } changed && Save(changed, 0))
+        if (dialog.ShowDialog() == true && dialog.Result is { } changed)
         {
-            SetStatus("已保存设置");
+            ThemeManager.Apply(changed.Theme);
+            if (Save(changed, 0))
+            {
+                UpdateThemeButton();
+                SetStatus("已保存设置");
+            }
         }
     }
 
@@ -323,8 +365,10 @@ public partial class MainWindow : Window
         if (_dropTarget != target)
         {
             _dropTarget?.ClearValue(BackgroundProperty);
+            _dropTarget?.ClearValue(BorderBrushProperty);
             _dropTarget = target;
-            _dropTarget?.SetCurrentValue(BackgroundProperty, FindResource("Hover"));
+            _dropTarget?.SetResourceReference(BackgroundProperty, "Hover");
+            _dropTarget?.SetResourceReference(BorderBrushProperty, "Focus");
         }
     }
 
@@ -394,7 +438,9 @@ public partial class MainWindow : Window
     {
         StatusText.Text = message;
         StatusText.ToolTip = message;
-        StatusText.Foreground = (Brush)FindResource(error ? "Error" : "Muted");
+        StatusText.SetResourceReference(ForegroundProperty, error ? "Error" : "Muted");
+        StatusDot.Visibility = string.IsNullOrWhiteSpace(message) ? Visibility.Collapsed : Visibility.Visible;
+        StatusDot.SetResourceReference(Shape.FillProperty, error ? "Error" : "AccentBright");
     }
 
     private sealed class AppTile(AppProfile profile, LaunchValues defaults, bool starting, bool canMoveEarlier, bool canMoveLater)
@@ -411,6 +457,77 @@ public partial class MainWindow : Window
         public bool CanMoveLater { get; } = canMoveLater;
         public string Mode => _starting ? "启动中…" : _mode;
         public ImageSource? Image { get; private set; }
+
+        /// <summary>
+        /// 为磁贴底部状态胶囊提供紧凑可读的标签（不修改任何启动行为）。
+        /// </summary>
+        public string StatusLabel
+        {
+            get
+            {
+                if (_starting)
+                {
+                    return "启动中…";
+                }
+
+                if (_mode is "应用不可用")
+                {
+                    return "不可用";
+                }
+
+                if (_mode is "系统启动")
+                {
+                    return "系统启动";
+                }
+
+                var values = Profile.Overrides.Resolve(defaults);
+                if (!string.IsNullOrWhiteSpace(values.Proxy))
+                {
+                    return "代理已启用";
+                }
+
+                if (!string.IsNullOrWhiteSpace(values.Timezone) || !string.IsNullOrWhiteSpace(values.Language))
+                {
+                    return "环境伪装";
+                }
+
+                return "直连启动";
+            }
+        }
+
+        /// <summary>
+        /// 决定状态胶囊的配色语义（Proxy / EnvOnly / Starting / Unavailable / Neutral）。
+        /// </summary>
+        public string StatusTone
+        {
+            get
+            {
+                if (_starting)
+                {
+                    return "Starting";
+                }
+
+                if (_mode is "应用不可用")
+                {
+                    return "Unavailable";
+                }
+
+                if (_mode is "系统启动")
+                {
+                    return "Neutral";
+                }
+
+                var values = Profile.Overrides.Resolve(defaults);
+                if (!string.IsNullOrWhiteSpace(values.Proxy))
+                {
+                    return "Proxy";
+                }
+
+                return !string.IsNullOrWhiteSpace(values.Timezone) || !string.IsNullOrWhiteSpace(values.Language)
+                    ? "EnvOnly"
+                    : "Neutral";
+            }
+        }
 
         public string Details
         {
@@ -433,12 +550,16 @@ public partial class MainWindow : Window
             _starting = starting;
             Notify(nameof(CanLaunch));
             Notify(nameof(Mode));
+            Notify(nameof(StatusLabel));
+            Notify(nameof(StatusTone));
         }
 
         public void SetMode(string mode)
         {
             _mode = mode;
             Notify(nameof(Mode));
+            Notify(nameof(StatusLabel));
+            Notify(nameof(StatusTone));
             Notify(nameof(Details));
         }
 

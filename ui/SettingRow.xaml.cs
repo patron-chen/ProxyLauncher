@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Shapes;
 
 namespace ProxyLauncherGui;
 
@@ -67,8 +68,10 @@ public partial class SettingRow : UserControl
         var mode = ModeBox.SelectedItem as string;
         ValueBox.IsEnabled = ValueList.IsEnabled = mode == Custom;
         var current = mode == Inherit ? _defaultValue : mode == Off ? string.Empty : edited ?? Input;
-        Effective.Text = string.IsNullOrWhiteSpace(current)
-            ? mode == Custom ? "等待输入" : "生效值 · 关闭"
-            : "生效值 · " + current;
+        var hasValue = !string.IsNullOrWhiteSpace(current);
+        Effective.Text = hasValue
+            ? "生效值 · " + current
+            : mode == Custom ? "等待输入" : "生效值 · 关闭";
+        EffectiveDot.SetResourceReference(Shape.FillProperty, hasValue ? "AccentBright" : "Muted");
     }
 }

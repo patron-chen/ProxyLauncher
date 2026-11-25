@@ -14,6 +14,7 @@ public partial class InstalledAppsWindow : Window
     internal InstalledAppsWindow(InstalledAppsCatalog catalog)
     {
         InitializeComponent();
+        ThemeManager.Attach(this);
         _catalog = catalog;
         Loaded += LoadApps;
     }
