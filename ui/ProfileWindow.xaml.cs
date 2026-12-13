@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 using Microsoft.Win32;
 
@@ -7,18 +8,30 @@ namespace ProxyLauncherGui;
 
 public partial class ProfileWindow : Window
 {
+    private sealed record PresetChoice(Guid? Id, string Display, ProxyPreset? Preset);
+
     private readonly AppProfile _initial;
     private readonly LaunchValues _defaults;
-    private readonly EngineClient _engine;
+    private readonly ProxyPreset[] _presets;
+    private readonly DaemonClient _daemon;
     private readonly InstalledAppsCatalog _catalog;
+    private readonly Action<string>? _onAddGuardPattern;
     private AppTarget _target;
     private InstalledApp? _installed;
     private byte[]? _customIcon;
+    private bool _initializing = true;
 
     internal AppProfile? Result { get; private set; }
 
-    internal ProfileWindow(AppProfile profile, bool isNew, LaunchValues defaults, InstalledAppsCatalog catalog,
-        EngineClient engine, InstalledApp? installed)
+    internal ProfileWindow(
+        AppProfile profile,
+        bool isNew,
+        LaunchValues defaults,
+        ProxyPreset[] presets,
+        InstalledAppsCatalog catalog,
+        DaemonClient daemon,
+        InstalledApp? installed,
+        Action<string>? onAddGuardPattern = null)
     {
         InitializeComponent();
         ThemeManager.Attach(this);
@@ -26,23 +39,52 @@ public partial class ProfileWindow : Window
         _initial = profile;
         _target = profile.Target;
         _defaults = defaults;
+        _presets = presets;
         _catalog = catalog;
-        _engine = engine;
+        _daemon = daemon;
         _installed = installed;
         _customIcon = profile.CustomIcon;
+        _onAddGuardPattern = onAddGuardPattern;
 
         NameBox.Text = profile.Name;
         ArgumentsBox.Text = string.Join(Environment.NewLine, profile.Arguments);
         ChromiumBox.IsChecked = profile.Chromium;
         Advanced.IsExpanded = profile.Arguments.Length > 0 || profile.Chromium;
+
+        var mode = ProxyModes.Normalize(profile.Overrides.ProxyMode, true);
+        ModeInherit.Content = $"继承默认（{ProxyModes.GetDisplayName(defaults.ProxyMode)}）";
+        ModeInherit.IsChecked = mode == ProxyModes.Inherit;
+        ModeSoft.IsChecked = mode == ProxyModes.Soft;
+        ModeTransparent.IsChecked = mode == ProxyModes.Transparent;
+        ModeOff.IsChecked = mode == ProxyModes.Off;
+
+        var choices = new List<PresetChoice> { new(null, "不绑定预设（继承默认或手动填写）", null) };
+        foreach (var preset in presets)
+        {
+            var addr = string.IsNullOrWhiteSpace(preset.Address) ? "直连" : preset.Address;
+            choices.Add(new(preset.Id, $"{preset.Name} ({addr})", preset));
+        }
+        PresetCombo.ItemsSource = choices;
+        PresetCombo.SelectedItem = choices.FirstOrDefault(c => c.Id == profile.Overrides.ProxyPresetId) ?? choices[0];
+
+        var resolved = profile.Overrides.Resolve(defaults, presets);
         ProxyRow.Configure("代理", "socks5://127.0.0.1:1080", profile.Overrides.Proxy, defaults.Proxy);
         TimezoneRow.Configure("时区", "America/Los_Angeles", profile.Overrides.Timezone, defaults.Timezone);
         LanguageRow.Configure("语言", "zh-HK、en-US", profile.Overrides.Language, defaults.Language);
+
+        RemoteDnsBox.IsChecked = resolved.RemoteDnsFakeIp;
+        BlockUdpBox.IsChecked = resolved.BlockUdp;
+        BlockIpv6Box.IsChecked = resolved.BlockIpv6;
+        FakeIpBox.Text = profile.Overrides.FakeIpCidr ?? resolved.FakeIpCidr ?? string.Empty;
+
         StrictInherit.Content = defaults.StrictChildInjection ? "继承默认（开启）" : "继承默认（关闭）";
         StrictInherit.IsChecked = profile.Overrides.StrictChildInjection is null;
         StrictEnable.IsChecked = profile.Overrides.StrictChildInjection is true;
         StrictDisable.IsChecked = profile.Overrides.StrictChildInjection is false;
+
+        _initializing = false;
         RefreshTarget();
+        UpdateTransparentPanelVisibility();
         Loaded += OnLoaded;
     }
 
@@ -85,12 +127,109 @@ public partial class ProfileWindow : Window
         await RefreshIconAsync();
         try
         {
-            TimezoneRow.SetSuggestions(await _engine.GetTimezonesAsync());
+            TimezoneRow.SetSuggestions(await _daemon.GetTimezonesAsync());
         }
         catch (Exception error)
         {
             ErrorText.Text = error.Message;
         }
+    }
+
+    private string ReadSelectedMode()
+    {
+        if (ModeSoft.IsChecked == true) return ProxyModes.Soft;
+        if (ModeTransparent.IsChecked == true) return ProxyModes.Transparent;
+        if (ModeOff.IsChecked == true) return ProxyModes.Off;
+        return ProxyModes.Inherit;
+    }
+
+    private void ProxyModeChanged(object sender, RoutedEventArgs e)
+    {
+        if (!_initializing)
+        {
+            UpdateTransparentPanelVisibility();
+        }
+    }
+
+    private void UpdateTransparentPanelVisibility()
+    {
+        var mode = ReadSelectedMode();
+        var effective = mode == ProxyModes.Inherit ? ProxyModes.Normalize(_defaults.ProxyMode, false) : mode;
+        TransparentOptionsPanel.Visibility = effective == ProxyModes.Transparent ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void PresetSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_initializing)
+        {
+            return;
+        }
+        if (PresetCombo.SelectedItem is PresetChoice { Preset: { } preset })
+        {
+            RemoteDnsBox.IsChecked = preset.RemoteDnsFakeIp;
+            BlockUdpBox.IsChecked = preset.BlockUdp;
+            BlockIpv6Box.IsChecked = preset.BlockIpv6;
+            FakeIpBox.Text = preset.FakeIpCidr ?? string.Empty;
+        }
+    }
+
+    private async void TestProxyClick(object sender, RoutedEventArgs e)
+    {
+        TestProxyButton.IsEnabled = false;
+        ProxyTestStatus.Visibility = Visibility.Visible;
+        ProxyTestStatus.SetResourceReference(ForegroundProperty, "Muted");
+        ProxyTestStatus.Text = "正在测试代理连通性…";
+        try
+        {
+            var effectiveProxy = ResolveCurrentProxyForTest();
+            var result = await _daemon.TestProxyAsync(effectiveProxy);
+            if (result.Ok)
+            {
+                ProxyTestStatus.SetResourceReference(ForegroundProperty, "Success");
+                ProxyTestStatus.Text = $"连接成功 · 延迟 {result.LatencyMs} ms（目标 {result.Target}）";
+            }
+            else
+            {
+                ProxyTestStatus.SetResourceReference(ForegroundProperty, "Error");
+                ProxyTestStatus.Text = $"测试失败（{result.LatencyMs} ms）：{result.Error}";
+            }
+        }
+        catch (Exception error)
+        {
+            ProxyTestStatus.SetResourceReference(ForegroundProperty, "Error");
+            ProxyTestStatus.Text = "测试异常：" + error.Message;
+        }
+        finally
+        {
+            TestProxyButton.IsEnabled = true;
+        }
+    }
+
+    private string ResolveCurrentProxyForTest()
+    {
+        var manual = ProxyRow.Read();
+        if (!string.IsNullOrWhiteSpace(manual))
+        {
+            return manual;
+        }
+        if (PresetCombo.SelectedItem is PresetChoice { Preset: { } preset })
+        {
+            return preset.Address;
+        }
+        return _defaults.Proxy;
+    }
+
+    private void AddGuardRuleClick(object sender, RoutedEventArgs e)
+    {
+        var exe = _target.Executable ?? _installed?.Executable;
+        if (string.IsNullOrWhiteSpace(exe))
+        {
+            MessageBox.Show(this, "当前目标无可用的 EXE 路径。", "防直连保护", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        _onAddGuardPattern?.Invoke(exe);
+        MessageBox.Show(this, $"已将以下路径加入 DirectGuard 规则：\n{exe}\n\n请在「设置 → 防直连保护」中点击「应用防直连规则」完成 UAC 授权。",
+            "防直连保护", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
     private async void ChooseExeClick(object sender, RoutedEventArgs e)
@@ -133,13 +272,11 @@ public partial class ProfileWindow : Window
         TargetMode.Visibility = TargetMode.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         var supportsOptions = SupportsOptions;
         LaunchOptions.Visibility = supportsOptions ? Visibility.Visible : Visibility.Collapsed;
+        AddGuardRuleButton.Visibility = (_target.Executable ?? _installed?.Executable) is not null && _onAddGuardPattern is not null
+            ? Visibility.Visible
+            : Visibility.Collapsed;
         ChromiumBox.Visibility = _target.Executable is not null ? Visibility.Visible : Visibility.Collapsed;
         StrictChildInjectionRow.Visibility = ChromiumBox.Visibility;
-        MinHeight = supportsOptions ? 480 : 360;
-        if (!supportsOptions || Height < MinHeight)
-        {
-            Height = supportsOptions ? 760 : 420;
-        }
     }
 
     private async void ChooseIconClick(object sender, RoutedEventArgs e)
@@ -213,10 +350,24 @@ public partial class ProfileWindow : Window
             if (SupportsOptions)
             {
                 bool? strictChildInjection = StrictInherit.IsChecked == true ? null : StrictEnable.IsChecked == true;
-                overrides = new(ProxyRow.Read(), TimezoneRow.Read(), LanguageRow.Read(), strictChildInjection);
-                // Use an argument per line so paths and values with spaces stay together.
+                var selectedMode = ReadSelectedMode();
+                var presetId = (PresetCombo.SelectedItem as PresetChoice)?.Id;
+                var fakeIp = FakeIpBox.Text.Trim();
+                overrides = new AppOverrides(
+                    Proxy: ProxyRow.Read(),
+                    Timezone: TimezoneRow.Read(),
+                    Language: LanguageRow.Read(),
+                    StrictChildInjection: strictChildInjection,
+                    ProxyMode: selectedMode == ProxyModes.Inherit ? null : selectedMode,
+                    ProxyPresetId: presetId,
+                    RemoteDnsFakeIp: RemoteDnsBox.IsChecked == true,
+                    BlockUdp: BlockUdpBox.IsChecked == true,
+                    BlockIpv6: BlockIpv6Box.IsChecked == true,
+                    FakeIpCidr: string.IsNullOrEmpty(fakeIp) ? null : fakeIp);
+
                 arguments = [.. ArgumentsBox.Text.Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries)];
-                var validated = await _engine.ValidateAsync(overrides.Resolve(_defaults), arguments, _installed?.Chromium ?? chromium);
+                var resolved = overrides.Resolve(_defaults, _presets);
+                var validated = await _daemon.ValidateAsync(resolved, arguments, _installed?.Chromium ?? chromium);
                 overrides = overrides.Normalize(validated);
             }
 

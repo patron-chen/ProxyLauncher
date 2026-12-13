@@ -13,14 +13,16 @@ import (
 )
 
 type probeReport struct {
-	Role   string `json:"processRole"`
-	Zone   string `json:"timezoneKey"`
-	Winter int    `json:"winterLocalHour"`
-	Summer int    `json:"summerLocalHour"`
-	User   string `json:"userLocale"`
-	System string `json:"systemLocale"`
-	Proxy  string `json:"proxy"`
-	Strict string `json:"strictChildInjection"`
+	Role       string `json:"processRole"`
+	Arch       string `json:"arch"`
+	CigEnabled bool   `json:"cigEnabled"`
+	Zone       string `json:"timezoneKey"`
+	Winter     int    `json:"winterLocalHour"`
+	Summer     int    `json:"summerLocalHour"`
+	User       string `json:"userLocale"`
+	System     string `json:"systemLocale"`
+	Proxy      string `json:"proxy"`
+	Strict     string `json:"strictChildInjection"`
 }
 
 type localeProbe struct {
@@ -165,18 +167,66 @@ func testNative(launcher, probe string) error {
 			if err != nil {
 				return err
 			}
-			if err := checkNativeReports(output, probeCase); err != nil {
+			if _, err := checkNativeReports(output, probeCase); err != nil {
 				return fmt.Errorf("%s with strictChildInjection=%t: %w", probeCase.timezone, strict, err)
 			}
 			fmt.Printf("Passed parent + child: %s + %s, strictChildInjection=%t\n", probeCase.timezone, probeCase.language, strict)
 		}
 	}
+
+	// 验证 CIG (BLOCK_NON_MICROSOFT_BINARIES) 受保护子进程延迟恢复
+	cigOutput, err := runProbeCommand(env, launcher, "--app", "probe", "--app-path", probe,
+		"--wait", "--timezone", londonProbe.timezone, "--language", londonProbe.language, "--", "--cig-child")
+	if err != nil {
+		return fmt.Errorf("CIG child probe failed: %w", err)
+	}
+	cigReports, err := checkNativeReports(cigOutput, londonProbe)
+	if err != nil {
+		return fmt.Errorf("CIG child probe report check failed: %w", err)
+	}
+	if !cigReports["child"].CigEnabled {
+		return fmt.Errorf("expected CIG policy restored on child process, got cigEnabled=false")
+	}
+	fmt.Println("Passed CIG deferred mitigation policy child injection + restore verification.")
+
+	// 验证 x64 -> x86 与 x86 -> x64 跨架构子进程注入链
+	probeX86 := filepath.Join(filepath.Dir(probe), "spoof-probe-x86.exe")
+	if _, statErr := os.Stat(probeX86); statErr == nil {
+		crossOut64To32, err := runProbeCommand(env, launcher, "--app", "probe", "--app-path", probe,
+			"--wait", "--timezone", londonProbe.timezone, "--language", londonProbe.language, "--", "--spawn", probeX86)
+		if err != nil {
+			return fmt.Errorf("x64->x86 cross-arch probe failed: %w", err)
+		}
+		reports64To32, err := checkNativeReports(crossOut64To32, londonProbe)
+		if err != nil {
+			return fmt.Errorf("x64->x86 report check failed: %w", err)
+		}
+		if reports64To32["parent"].Arch != "x64" || reports64To32["child"].Arch != "x86" {
+			return fmt.Errorf("unexpected arch pair for x64->x86: parent=%s child=%s", reports64To32["parent"].Arch, reports64To32["child"].Arch)
+		}
+		fmt.Println("Passed x64 -> x86 cross-architecture child injection.")
+
+		crossOut32To64, err := runProbeCommand(env, launcher, "--app", "probe", "--app-path", probeX86,
+			"--wait", "--timezone", londonProbe.timezone, "--language", londonProbe.language, "--", "--spawn", probe)
+		if err != nil {
+			return fmt.Errorf("x86->x64 cross-arch probe failed: %w", err)
+		}
+		reports32To64, err := checkNativeReports(crossOut32To64, londonProbe)
+		if err != nil {
+			return fmt.Errorf("x86->x64 report check failed: %w", err)
+		}
+		if reports32To64["parent"].Arch != "x86" || reports32To64["child"].Arch != "x64" {
+			return fmt.Errorf("unexpected arch pair for x86->x64: parent=%s child=%s", reports32To64["parent"].Arch, reports32To64["child"].Arch)
+		}
+		fmt.Println("Passed x86 -> x64 cross-architecture child injection.")
+	}
 	return nil
 }
 
-func checkNativeReports(output []byte, probeCase localeProbe) error {
+func checkNativeReports(output []byte, probeCase localeProbe) (map[string]probeReport, error) {
 	decoder := json.NewDecoder(bytes.NewReader(output))
 	roles := map[string]bool{"parent": false, "child": false}
+	found := map[string]probeReport{}
 	for {
 		var report probeReport
 		err := decoder.Decode(&report)
@@ -184,18 +234,19 @@ func checkNativeReports(output []byte, probeCase localeProbe) error {
 			break
 		}
 		if err != nil {
-			return fmt.Errorf("invalid native probe response: %w\n%s", err, output)
+			return nil, fmt.Errorf("invalid native probe response: %w\n%s", err, output)
 		}
 		seen, known := roles[report.Role]
 		if !known || seen || !probeCase.matches(report) {
-			return fmt.Errorf("unexpected report: %+v", report)
+			return nil, fmt.Errorf("unexpected report: %+v", report)
 		}
 		roles[report.Role] = true
+		found[report.Role] = report
 	}
 	if !roles["parent"] || !roles["child"] {
-		return fmt.Errorf("expected one parent and one child report")
+		return nil, fmt.Errorf("expected one parent and one child report")
 	}
-	return nil
+	return found, nil
 }
 
 func runProbeCommand(env []string, path string, args ...string) ([]byte, error) {

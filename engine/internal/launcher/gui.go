@@ -61,6 +61,59 @@ func guiErrorResponse(err error) guiResponse {
 	return result
 }
 
+func ValidateGUIValues(proxy, timezone, language string, strict *bool, chromium bool, arguments []string) (*guiValues, error) {
+	options := settings.Defaults("")
+	normalizedProxy, err := guiProxy(proxy)
+	if err != nil {
+		return nil, err
+	}
+	options.Proxy = normalizedProxy
+	options.Timezone = timezone
+	options.Language = language
+	if strict != nil {
+		options.StrictChildInjection = *strict
+	}
+	if err := settings.Prepare(&options); err != nil {
+		return nil, fmt.Errorf("时区或语言无效：%w", err)
+	}
+	if _, err := guiCommand(guiRequest{Executable: "probe.exe", Chromium: chromium, Arguments: arguments}, options); err != nil {
+		return nil, err
+	}
+	return &guiValues{
+		Proxy:                options.Proxy,
+		Timezone:             options.Timezone,
+		Language:             options.Language,
+		StrictChildInjection: &options.StrictChildInjection,
+	}, nil
+}
+
+func LaunchFromGUI(executable, packageAppID, proxy, timezone, language string, strict, chromium bool, arguments []string) (string, error) {
+	req := guiRequest{
+		Operation:    "launch",
+		Executable:   executable,
+		PackageAppID: packageAppID,
+		Chromium:     chromium,
+		Arguments:    arguments,
+		Values: guiValues{
+			Proxy:                proxy,
+			Timezone:             timezone,
+			Language:             language,
+			StrictChildInjection: &strict,
+		},
+	}
+	var resp guiResponse
+	if err := handleGUIRequest(req, &resp); err != nil {
+		errResp := guiErrorResponse(err)
+		return errResp.ErrorCode, err
+	}
+	return "", nil
+}
+
+func LaunchPackagedWithEnv(appID string, command, env []string, pageTimezone bool) error {
+	packaged := newPackageLauncher(discovery.NewResolver(logDebug))
+	return packaged.launch(appID, command, env, false, pageTimezone)
+}
+
 func handleGUIRequest(request guiRequest, response *guiResponse) error {
 	if request.Operation == "timezones" {
 		response.Timezones = settings.Timezones()
@@ -107,7 +160,7 @@ func guiProxy(value string) (string, error) {
 		return "", nil
 	}
 	proxy, err := url.Parse(value)
-	if err != nil || proxy.User != nil || proxy.Hostname() == "" ||
+	if err != nil || proxy.Hostname() == "" ||
 		(proxy.Path != "" && proxy.Path != "/") || proxy.ForceQuery || proxy.RawQuery != "" ||
 		strings.Contains(value, "#") ||
 		(proxy.Scheme != "http" && proxy.Scheme != "https" && proxy.Scheme != "socks5") {
@@ -116,6 +169,9 @@ func guiProxy(value string) (string, error) {
 	port, err := strconv.Atoi(proxy.Port())
 	if err != nil || port < 1 || port > 65535 {
 		return "", fmt.Errorf("代理端口须在 1–65535 之间")
+	}
+	if proxy.User != nil {
+		return proxy.Scheme + "://" + proxy.User.String() + "@" + proxy.Host, nil
 	}
 	return proxy.Scheme + "://" + proxy.Host, nil
 }
@@ -156,5 +212,5 @@ func launchGUICommand(request guiRequest, options settings.Options, command []st
 		return fmt.Errorf("请从「已安装应用」添加此商店应用")
 	}
 
-	return launchExecutable(options, command, env, extractEmbeddedSpoofDLL)
+	return launchExecutable(options, command, env, resolveSpoofDLLPath)
 }

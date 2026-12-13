@@ -6,7 +6,7 @@ using System.Text.Json;
 
 namespace ProxyLauncherGui;
 
-internal sealed class TargetAlreadyRunningException(string message) : InvalidOperationException(message)
+internal class TargetAlreadyRunningException(string message) : InvalidOperationException(message)
 {
 }
 

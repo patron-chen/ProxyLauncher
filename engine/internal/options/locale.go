@@ -14,6 +14,19 @@ const (
 	EnvSpoofLanguage        = "CPL_SPOOF_LANGUAGE"
 	EnvSpoofDLL             = "CPL_SPOOF_DLL"
 	EnvStrictChildInjection = "CPL_SPOOF_STRICT_CHILD_INJECTION"
+	EnvHookDLLX64           = "CPL_HOOK_DLL_X64"
+	EnvHookDLLX86           = "CPL_HOOK_DLL_X86"
+	EnvInjectorX64          = "CPL_INJECTOR_X64"
+	EnvInjectorX86          = "CPL_INJECTOR_X86"
+	EnvProxyMode            = "CPL_PROXY_MODE"
+	EnvRelayPort            = "CPL_RELAY_PORT"
+	EnvControlPipe          = "CPL_CONTROL_PIPE"
+	EnvSessionID            = "CPL_SESSION_ID"
+	EnvRemoteDNS            = "CPL_REMOTE_DNS"
+	EnvBlockUDP             = "CPL_BLOCK_UDP"
+	EnvBlockIPv6            = "CPL_BLOCK_IPV6"
+	EnvFakeIPNet            = "CPL_FAKEIP_NET"
+	EnvFakeIPMask           = "CPL_FAKEIP_MASK"
 )
 
 type windowsZone struct {

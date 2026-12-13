@@ -16,7 +16,6 @@ func TestUnsupportedTargetArchitectureErrorClassifiesNonAMD64Targets(t *testing.
 		nativeMachine  uint16
 		message        string
 	}{
-		{name: "x86 on amd64", processMachine: 0x014c, nativeMachine: imageFileMachineAMD64, message: "processMachine=0x014c nativeMachine=0x8664"},
 		{name: "arm64 on arm64", processMachine: 0xaa64, nativeMachine: 0xaa64, message: "processMachine=0xaa64 nativeMachine=0xaa64"},
 		{name: "unknown native machine", processMachine: imageFileMachineUnknown, nativeMachine: 0xffff, message: "processMachine=0x0000 nativeMachine=0xffff"},
 	}
@@ -38,7 +37,10 @@ func TestUnsupportedTargetArchitectureErrorClassifiesNonAMD64Targets(t *testing.
 		})
 	}
 
-	if err := classifyTargetArchitecture(imageFileMachineUnknown, imageFileMachineAMD64); err != nil {
-		t.Fatalf("native amd64 target classified as unsupported: %v", err)
+	if arch, err := detectTargetArchFromMachines(imageFileMachineUnknown, imageFileMachineAMD64); err != nil || arch != targetArchAMD64 {
+		t.Fatalf("native amd64 target classified wrongly: arch=%v err=%v", arch, err)
+	}
+	if arch, err := detectTargetArchFromMachines(imageFileMachineI386, imageFileMachineAMD64); err != nil || arch != targetArchX86 {
+		t.Fatalf("wow64 x86 target classified wrongly: arch=%v err=%v", arch, err)
 	}
 }

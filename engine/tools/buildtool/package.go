@@ -18,11 +18,15 @@ var releaseFiles = [...]string{
 	"Microsoft.Windows.SDK.NET.dll",
 	"WinRT.Runtime.dll",
 	"engine/ProxyLaunchEngine.exe",
+	"engine/proxy-hook-x64.dll",
+	"engine/proxy-hook-x86.dll",
+	"engine/proxy-injector-x64.exe",
+	"engine/proxy-injector-x86.exe",
 	"README.md",
 	"CHANGELOG.md",
 	"THIRD_PARTY_NOTICES.md",
+	"licenses/Detours.txt",
 	"licenses/Gorilla-WebSocket.txt",
-	"licenses/MinHook.txt",
 	"licenses/Unicode.txt",
 }
 

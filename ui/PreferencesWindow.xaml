@@ -2,80 +2,222 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:ProxyLauncherGui"
-        Style="{StaticResource LauncherWindow}" Title="设置" Width="616" SizeToContent="Height"
-        WindowStartupLocation="CenterOwner" ResizeMode="NoResize" ShowInTaskbar="False">
-    <StackPanel Margin="22,20,22,20">
-        <!-- 默认启动设置卡 -->
-        <Border Style="{StaticResource CardSurface}" Margin="0,0,0,12">
-            <StackPanel>
-                <TextBlock Text="默认启动设置" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
-                <local:SettingRow x:Name="ProxyRow" />
-                <local:SettingRow x:Name="TimezoneRow" />
-                <local:SettingRow x:Name="LanguageRow" />
-                <CheckBox x:Name="StrictChildInjectionBox" Content="严格子进程注入（strictChildInjection）"
-                          Margin="0,12,0,2"
-                          ToolTip="开启后，独立 EXE 的子进程无法应用原生时区或语言设置时会被终止。" />
-            </StackPanel>
-        </Border>
+        Style="{StaticResource LauncherWindow}" Title="设置" Width="720" Height="680" MinWidth="620" MinHeight="560"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <Grid Margin="20,16,20,16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
 
-        <!-- 外观与快捷栏布局卡 -->
-        <Border Style="{StaticResource CardSurface}" Margin="0,0,0,14">
-            <StackPanel>
-                <TextBlock Text="界面与快捷栏布局" Style="{StaticResource SectionTitle}" Margin="0,0,0,12" />
-                <Grid Margin="0,0,0,12">
+        <TabControl x:Name="SettingsTabs" Background="Transparent" BorderThickness="0">
+            <!-- 1. 常规与默认 -->
+            <TabItem Header="常规与默认">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,10,4,0">
+                    <StackPanel>
+                        <Border Style="{StaticResource CardSurface}" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock Text="默认启动策略" Style="{StaticResource SectionTitle}" Margin="0,0,0,8" />
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="90" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="默认代理模式" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" VerticalAlignment="Center" />
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <RadioButton x:Name="DefaultModeSoft" GroupName="DefaultProxyMode" Content="软代理（环境变量，零常驻开销）" Margin="0,0,16,0" />
+                                        <RadioButton x:Name="DefaultModeTransparent" GroupName="DefaultProxyMode" Content="透明代理（Winsock Hook）" />
+                                    </StackPanel>
+                                </Grid>
+                                <local:SettingRow x:Name="ProxyRow" />
+                                <local:SettingRow x:Name="TimezoneRow" />
+                                <local:SettingRow x:Name="LanguageRow" />
+                                <CheckBox x:Name="StrictChildInjectionBox" Content="严格子进程注入（strictChildInjection）"
+                                          Margin="0,12,0,2"
+                                          ToolTip="开启后，即使 CIG 延迟恢复仍无法注入的子进程会被终止。" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource CardSurface}" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock Text="界面、托盘与系统集成" Style="{StaticResource SectionTitle}" Margin="0,0,0,12" />
+                                <Grid Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="82" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="快捷栏网格" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" VerticalAlignment="Center" />
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBox x:Name="RowsBox" Width="56" Height="34" Padding="6,4" MaxLength="1" TextAlignment="Center" ToolTip="1–8" />
+                                        <TextBlock Text="行" VerticalAlignment="Center" Margin="8,0,18,0" Foreground="{DynamicResource Muted}" />
+                                        <TextBox x:Name="ColumnsBox" Width="56" Height="34" Padding="6,4" MaxLength="1" TextAlignment="Center" ToolTip="1–8" />
+                                        <TextBlock Text="列" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource Muted}" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <Grid Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="82" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="外观主题" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" VerticalAlignment="Center" />
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <RadioButton x:Name="ThemeSystemRadio" GroupName="ThemeMode" Content="跟随系统" Margin="0,0,16,0" />
+                                        <RadioButton x:Name="ThemeLightRadio" GroupName="ThemeMode" Content="浅色" Margin="0,0,16,0" />
+                                        <RadioButton x:Name="ThemeDarkRadio" GroupName="ThemeMode" Content="深色" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <CheckBox x:Name="MinimizeToTrayBox" Content="关闭主窗口时最小化到系统托盘（保持透明代理中继运行）" Margin="0,2,0,8" />
+                                <CheckBox x:Name="LaunchAtStartupBox" Content="Windows 开机时静默启动至系统托盘" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- 2. 代理预设与分享 -->
+            <TabItem Header="代理预设与分享">
+                <Grid Margin="0,10,0,0">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="70" />
+                        <ColumnDefinition Width="236" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock Text="快捷栏" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" VerticalAlignment="Center" />
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBox x:Name="RowsBox" Width="56" Height="36" Padding="6,4" MaxLength="1" TextAlignment="Center"
-                                 AutomationProperties.Name="行数" ToolTip="1–8" />
-                        <TextBlock Text="行" VerticalAlignment="Center" Margin="8,0,18,0" Foreground="{DynamicResource Muted}" />
-                        <TextBox x:Name="ColumnsBox" Width="56" Height="36" Padding="6,4" MaxLength="1" TextAlignment="Center"
-                                 AutomationProperties.Name="列数" ToolTip="1–8" />
-                        <TextBlock Text="列" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource Muted}" />
-                    </StackPanel>
-                </Grid>
 
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="70" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Text="外观主题" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" VerticalAlignment="Center" />
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                        <RadioButton x:Name="ThemeSystemRadio" GroupName="ThemeMode" Content="跟随系统" Margin="0,0,16,0" />
-                        <RadioButton x:Name="ThemeLightRadio" GroupName="ThemeMode" Content="浅色" Margin="0,0,16,0" />
-                        <RadioButton x:Name="ThemeDarkRadio" GroupName="ThemeMode" Content="深色" />
-                    </StackPanel>
+                    <Border Style="{StaticResource CardSurface}" Padding="10" Margin="0,0,10,0">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                                <UniformGrid Columns="2" Margin="0,0,0,6">
+                                    <Button Content="新建" Click="AddPresetClick" Padding="8,5" Margin="0,0,3,0" />
+                                    <Button Content="删除" Click="DeletePresetClick" Padding="8,5" Margin="3,0,0,0" />
+                                </UniformGrid>
+                                <Button Content="粘贴分享码" Click="PasteShareCodeClick" Padding="8,5" HorizontalAlignment="Stretch" />
+                            </StackPanel>
+                            <TextBlock DockPanel.Dock="Top" Text="代理预设列表" Style="{StaticResource FieldCaption}" Margin="2,0,0,8" />
+                            <ListBox x:Name="PresetList" DisplayMemberPath="Name" SelectionChanged="PresetListSelectionChanged"
+                                     Background="Transparent" BorderThickness="0" Foreground="{DynamicResource Ink}" />
+                        </DockPanel>
+                    </Border>
+
+                    <Border Grid.Column="1" Style="{StaticResource CardSurface}">
+                        <StackPanel x:Name="PresetEditorPanel">
+                            <TextBlock Text="预设详情" Style="{StaticResource SectionTitle}" Margin="0,0,0,10" />
+                            <TextBlock Text="名称" Style="{StaticResource FieldCaption}" Margin="0,0,0,4" />
+                            <TextBox x:Name="PresetNameBox" Margin="0,0,0,10" />
+
+                            <TextBlock Text="代理地址（支持 http:// / https:// / socks5://，留空为直连监视 NOPROXY）" Style="{StaticResource FieldCaption}" Margin="0,0,0,4" />
+                            <TextBox x:Name="PresetAddressBox" Margin="0,0,0,10" />
+
+                            <CheckBox x:Name="PresetRemoteDnsBox" Content="远程 DNS 解析 (API FakeIP)" Margin="0,2,0,6" />
+                            <CheckBox x:Name="PresetBlockUdpBox" Content="禁止 UDP（阻止 WebRTC / QUIC 直连泄漏）" Margin="0,0,0,6" />
+                            <CheckBox x:Name="PresetBlockIpv6Box" Content="阻断 IPv6" Margin="0,0,0,10" />
+
+                            <TextBlock Text="FakeIP CIDR 网段（可选，留空默认 198.18.0.0/16）" Style="{StaticResource FieldCaption}" Margin="0,0,0,4" />
+                            <TextBox x:Name="PresetFakeIpBox" Margin="0,0,0,12" />
+
+                            <WrapPanel Margin="0,0,0,8">
+                                <Button Content="更新当前预设" Style="{StaticResource PrimaryButton}" Click="SavePresetItemClick" Margin="0,0,8,6" />
+                                <Button x:Name="TestPresetButton" Content="测试连通性" Click="TestPresetClick" Margin="0,0,8,6" />
+                                <Button Content="复制分享码" Click="CopyShareCodeClick" Margin="0,0,0,6" />
+                            </WrapPanel>
+                            <TextBlock x:Name="PresetActionStatus" FontSize="12" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
                 </Grid>
-            </StackPanel>
-        </Border>
+            </TabItem>
+
+            <!-- 3. 防直连保护 (DirectGuard) -->
+            <TabItem Header="防直连保护">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,10,4,0">
+                    <Border Style="{StaticResource CardSurface}">
+                        <StackPanel>
+                            <TextBlock Text="DirectGuard 防应用直连保护" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
+                            <TextBlock Text="通过 Windows 防火墙出站规则阻止匹配程序直连公网，仅放行本机回环 (127.0.0.1 / ::1)。程序平时以普通权限运行，仅在点击「应用规则」时按需请求 UAC 授权。"
+                                       Foreground="{DynamicResource Muted}" FontSize="12.5" TextWrapping="Wrap" Margin="0,0,0,12" />
+
+                            <CheckBox x:Name="GuardEnabledBox" Content="启用 DirectGuard 防直连保护" Margin="0,0,0,8" />
+                            <CheckBox x:Name="GuardWatchBox" Content="启用目录文件变更监听（软件自动更新生成新版 EXE 时即时提醒补规则）" Margin="0,0,0,12" />
+
+                            <TextBlock Text="受保护程序路径或通配符（每行一条）" Style="{StaticResource FieldCaption}" Margin="0,0,0,4" />
+                            <TextBlock Text="示例：C:\Tools\App\app.exe  |  %LOCALAPPDATA%\OpenAI\*.exe  |  C:\Program Files\App-*\app.exe"
+                                       Foreground="{DynamicResource Muted}" FontSize="11.5" Margin="0,0,0,6" />
+                            <TextBox x:Name="GuardPatternsBox" AcceptsReturn="True" Height="130" Padding="10,8"
+                                     VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" Margin="0,0,0,12" />
+
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                                <Button x:Name="ApplyGuardButton" Content="应用防直连规则（需 UAC 授权）" Style="{StaticResource PrimaryButton}"
+                                        Click="ApplyGuardClick" Margin="0,0,10,0" />
+                                <Button Content="刷新防火墙状态" Click="RefreshGuardStatusClick" />
+                            </StackPanel>
+                            <Border Background="{DynamicResource CanvasAlt}" BorderBrush="{DynamicResource Stroke}" BorderThickness="1"
+                                    CornerRadius="8" Padding="12,8">
+                                <TextBlock x:Name="GuardStatusText" Foreground="{DynamicResource Muted}" FontSize="12.5" TextWrapping="Wrap"
+                                           Text="正在查询防火墙状态…" />
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- 4. 配置与便携模式 -->
+            <TabItem Header="配置与便携">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,10,4,0">
+                    <StackPanel>
+                        <Border Style="{StaticResource CardSurface}" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock Text="配置存储位置（便携模式）" Style="{StaticResource SectionTitle}" Margin="0,0,0,8" />
+                                <TextBlock x:Name="ConfigPathText" Foreground="{DynamicResource Muted}" FontSize="12.5" TextWrapping="Wrap" Margin="0,0,0,10" />
+                                <StackPanel Orientation="Horizontal">
+                                    <Button x:Name="TogglePortableButton" Content="切换到便携模式" Click="TogglePortableClick" Margin="0,0,10,0" />
+                                    <Button Content="打开配置所在目录" Click="OpenConfigFolderClick" />
+                                </StackPanel>
+                                <TextBlock Text="便携模式由程序目录中的 portable.flag 文件控制；切换仅创建或删除标志文件，不会覆盖已有配置，重启后生效。"
+                                           Foreground="{DynamicResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,10,0,0" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource CardSurface}">
+                            <StackPanel>
+                                <TextBlock Text="全量配置导入 / 导出" Style="{StaticResource SectionTitle}" Margin="0,0,0,8" />
+                                <TextBlock Text="导入全部配置前会自动在当前配置旁生成带时间戳的 .bak 备份，校验失败将保留原配置。"
+                                           Foreground="{DynamicResource Muted}" FontSize="12.5" TextWrapping="Wrap" Margin="0,0,0,12" />
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="导出全部配置…" Click="ExportConfigClick" Margin="0,0,10,0" />
+                                    <Button Content="导入全部配置…" Click="ImportConfigClick" />
+                                </StackPanel>
+                                <TextBlock x:Name="StorageStatusText" FontSize="12" Foreground="{DynamicResource Muted}" Margin="0,10,0,0" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
 
         <!-- 错误横幅与底部按钮 -->
-        <Border Background="{DynamicResource ErrorSoft}" BorderBrush="{DynamicResource Error}"
-                BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="0,0,0,12">
-            <Border.Style>
-                <Style TargetType="Border">
-                    <Setter Property="Visibility" Value="Visible" />
-                    <Style.Triggers>
-                        <DataTrigger Binding="{Binding Text, ElementName=ErrorText}" Value="">
-                            <Setter Property="Visibility" Value="Collapsed" />
-                        </DataTrigger>
-                        <DataTrigger Binding="{Binding Text, ElementName=ErrorText}" Value="{x:Null}">
-                            <Setter Property="Visibility" Value="Collapsed" />
-                        </DataTrigger>
-                    </Style.Triggers>
-                </Style>
-            </Border.Style>
-            <TextBlock x:Name="ErrorText" Foreground="{DynamicResource Error}" FontSize="12.5" TextWrapping="Wrap" />
-        </Border>
+        <StackPanel Grid.Row="1" Margin="0,12,0,0">
+            <Border Background="{DynamicResource ErrorSoft}" BorderBrush="{DynamicResource Error}"
+                    BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="0,0,0,10">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Visibility" Value="Visible" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Text, ElementName=ErrorText}" Value="">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Text, ElementName=ErrorText}" Value="{x:Null}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <TextBlock x:Name="ErrorText" Foreground="{DynamicResource Error}" FontSize="12.5" TextWrapping="Wrap" />
+            </Border>
 
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-            <Button Content="取消" IsCancel="True" MinWidth="84" Margin="0,0,8,0" />
-            <Button x:Name="SaveButton" Content="保存" IsDefault="True" MinWidth="92"
-                    Click="SaveClick" Style="{StaticResource PrimaryButton}" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="取消" IsCancel="True" MinWidth="84" Margin="0,0,8,0" />
+                <Button x:Name="SaveButton" Content="保存" IsDefault="True" MinWidth="92"
+                        Click="SaveClick" Style="{StaticResource PrimaryButton}" />
+            </StackPanel>
         </StackPanel>
-    </StackPanel>
+    </Grid>
 </Window>

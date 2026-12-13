@@ -16,7 +16,7 @@ public partial class App : Application
             _instance = new Mutex(false, $@"Local\ProxyLauncherGui.{identity.User!.Value}", out var first);
             if (!first)
             {
-                MessageBox.Show("应用启动器已打开。", "应用启动器", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show("应用启动器已在运行（可检查系统托盘）。", "应用启动器", MessageBoxButton.OK, MessageBoxImage.Information);
                 Shutdown();
                 return;
             }
@@ -25,9 +25,15 @@ public partial class App : Application
             var settings = store.Read();
             ThemeManager.StartSystemThemeListener();
             ThemeManager.Apply(settings.Theme);
-            ShutdownMode = ShutdownMode.OnMainWindowClose;
-            MainWindow = new MainWindow(store, settings);
-            MainWindow.Show();
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+
+            var startMinimized = e.Args.Any(a => a.Equals("--minimized", StringComparison.OrdinalIgnoreCase));
+            var main = new MainWindow(store, settings, startMinimized);
+            MainWindow = main;
+            if (!startMinimized)
+            {
+                main.Show();
+            }
         }
         catch (Exception error)
         {

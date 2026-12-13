@@ -84,10 +84,17 @@ func spoofEnabled(options settings.Options) bool {
 func resolveSpoofDLLPath() (string, error) {
 	candidates := []string{}
 	if executable, err := os.Executable(); err == nil {
-		candidates = append(candidates, filepath.Join(filepath.Dir(executable), "locale-spoof-x64.dll"))
+		dir := filepath.Dir(executable)
+		candidates = append(candidates,
+			filepath.Join(dir, "proxy-hook-x64.dll"),
+			filepath.Join(dir, "locale-spoof-x64.dll"),
+		)
 	}
 	if cwd, err := os.Getwd(); err == nil {
-		candidates = append(candidates, filepath.Join(cwd, "locale-spoof-x64.dll"))
+		candidates = append(candidates,
+			filepath.Join(cwd, "proxy-hook-x64.dll"),
+			filepath.Join(cwd, "locale-spoof-x64.dll"),
+		)
 	}
 	for _, candidate := range candidates {
 		if discovery.FileExists(candidate) {
@@ -100,9 +107,9 @@ func resolveSpoofDLLPath() (string, error) {
 	}
 	extracted, err := extractEmbeddedSpoofDLL()
 	if err != nil {
-		return "", fmt.Errorf("locale-spoof-x64.dll not found and embedded DLL extraction failed: %w", err)
+		return "", fmt.Errorf("proxy-hook-x64.dll not found and embedded DLL extraction failed: %w", err)
 	}
-	logDebug("extracted embedded spoof DLL=%q", extracted)
+	logDebug("extracted embedded hook DLL=%q", extracted)
 	return extracted, nil
 }
 

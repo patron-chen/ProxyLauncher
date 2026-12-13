@@ -1,12 +1,12 @@
 # Third-party notices
 
-## MinHook
+## Microsoft Detours
 
-This project vendors MinHook under `native/third_party/minhook`.
+This project vendors Microsoft Detours under `engine/native/third_party/detours`.
 
-MinHook is Copyright (C) 2009-2017 Tsuda Kageyu and contributors and is
-distributed under the 2-clause BSD license. The complete license text is in
-`native/third_party/minhook/LICENSE.txt`.
+Microsoft Detours is Copyright (c) Microsoft Corporation and is distributed
+under the MIT License. The complete license text is in
+`native/third_party/detours/LICENSE.md`.
 
 ## Unicode CLDR
 
@@ -21,5 +21,5 @@ The complete license text is in `data/LICENSE.txt`.
 This project uses github.com/gorilla/websocket under the 2-clause BSD license.
 Copyright (c) 2013 The Gorilla WebSocket Authors. All rights reserved.
 
-Release archives include the complete license texts in `licenses/MinHook.txt`,
+Release archives include the complete license texts in `licenses/Detours.txt`,
 `licenses/Unicode.txt`, and `licenses/Gorilla-WebSocket.txt`.

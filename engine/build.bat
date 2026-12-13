@@ -69,9 +69,14 @@ set "ICON_PATH=%GENERATED_ICON%"
 :buildLauncher
 pushd "%ROOT%" || exit /b 1
 go build -buildvcs=false -o "%OUTPUT%" -ldflags "%LINK_FLAGS%" . || goto buildError
-"%ROOT%native\build\resource-embedder.exe" "%OUTPUT%" "%ICON_PATH%" "%ROOT%locale-spoof-x64.dll" || goto buildError
+"%ROOT%native\build\resource-embedder.exe" "%OUTPUT%" "%ICON_PATH%" "%ROOT%proxy-hook-x64.dll" || goto buildError
+for %%F in ("%OUTPUT%") do set "OUT_DIR=%%~dpF"
+copy /y "%ROOT%proxy-hook-x64.dll" "%OUT_DIR%" >nul || goto buildError
+copy /y "%ROOT%proxy-hook-x86.dll" "%OUT_DIR%" >nul || goto buildError
+copy /y "%ROOT%proxy-injector-x64.exe" "%OUT_DIR%" >nul || goto buildError
+copy /y "%ROOT%proxy-injector-x86.exe" "%OUT_DIR%" >nul || goto buildError
 popd
-echo Built "%OUTPUT%" with its icon and embedded locale DLL.
+echo Built "%OUTPUT%" with x64/x86 Detours hook DLLs and native injectors.
 exit /b 0
 
 :buildError

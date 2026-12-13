@@ -27,6 +27,7 @@ const (
 	pageReadWrite           = 0x04
 	waitObject0             = 0
 	imageFileMachineUnknown = 0
+	imageFileMachineI386    = 0x014c
 	imageFileMachineAMD64   = 0x8664
 	maxPathChars            = 32768
 	windowsSynchronize      = 0x00100000
@@ -76,20 +77,38 @@ var (
 	procLoadLibraryW               = kernel32.NewProc("LoadLibraryW")
 )
 
+type targetArch int
+
+const (
+	targetArchUnsupported targetArch = iota
+	targetArchAMD64
+	targetArchX86
+)
+
 type unsupportedTargetArchitectureError struct {
 	processMachine uint16
 	nativeMachine  uint16
 }
 
 func (e *unsupportedTargetArchitectureError) Error() string {
-	return fmt.Sprintf("timezone/language spoofing supports native Windows x64 targets only (processMachine=0x%04x nativeMachine=0x%04x)", e.processMachine, e.nativeMachine)
+	return fmt.Sprintf("native hooking supports Windows x64 and x86 targets only (processMachine=0x%04x nativeMachine=0x%04x)", e.processMachine, e.nativeMachine)
+}
+
+func detectTargetArchFromMachines(processMachine, nativeMachine uint16) (targetArch, error) {
+	if nativeMachine == imageFileMachineAMD64 {
+		switch processMachine {
+		case imageFileMachineUnknown:
+			return targetArchAMD64, nil
+		case imageFileMachineI386:
+			return targetArchX86, nil
+		}
+	}
+	return targetArchUnsupported, &unsupportedTargetArchitectureError{processMachine: processMachine, nativeMachine: nativeMachine}
 }
 
 func classifyTargetArchitecture(processMachine, nativeMachine uint16) error {
-	if nativeMachine != imageFileMachineAMD64 || processMachine != imageFileMachineUnknown {
-		return &unsupportedTargetArchitectureError{processMachine: processMachine, nativeMachine: nativeMachine}
-	}
-	return nil
+	_, err := detectTargetArchFromMachines(processMachine, nativeMachine)
+	return err
 }
 
 func resumeTargetThread(thread syscall.Handle) error {
@@ -100,14 +119,34 @@ func resumeTargetThread(thread syscall.Handle) error {
 	return nil
 }
 
-func requireAMD64Process(process syscall.Handle) error {
+func detectProcessArch(process syscall.Handle) (targetArch, error) {
 	var processMachine uint16
 	var nativeMachine uint16
 	result, _, err := procIsWow64Process2.Call(uintptr(process), uintptr(unsafe.Pointer(&processMachine)), uintptr(unsafe.Pointer(&nativeMachine)))
 	if result == 0 {
-		return fmt.Errorf("determine target architecture: %w", err)
+		return targetArchUnsupported, fmt.Errorf("determine target architecture: %w", err)
 	}
-	return classifyTargetArchitecture(processMachine, nativeMachine)
+	return detectTargetArchFromMachines(processMachine, nativeMachine)
+}
+
+func requireAMD64Process(process syscall.Handle) error {
+	arch, err := detectProcessArch(process)
+	if err != nil {
+		return err
+	}
+	if arch != targetArchAMD64 && arch != targetArchX86 {
+		return &unsupportedTargetArchitectureError{}
+	}
+	return nil
+}
+
+func ResumePrimaryThread(processID uint32) error {
+	thread, err := primaryThreadHandle(processID)
+	if err != nil {
+		return err
+	}
+	defer syscall.CloseHandle(thread)
+	return resumeTargetThread(thread)
 }
 
 func primaryThreadHandle(processID uint32) (syscall.Handle, error) {

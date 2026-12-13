@@ -24,7 +24,7 @@ if not defined WEBSOCKET_MODULE (
 )
 
 copy /y "%ROOT%engine\THIRD_PARTY_NOTICES.md" "%OUTPUT%\" >nul || exit /b 1
-copy /y "%ROOT%engine\native\third_party\minhook\LICENSE.txt" "%OUTPUT%\licenses\MinHook.txt" >nul || exit /b 1
+copy /y "%ROOT%engine\native\third_party\detours\LICENSE.md" "%OUTPUT%\licenses\Detours.txt" >nul || exit /b 1
 copy /y "%ROOT%engine\data\LICENSE.txt" "%OUTPUT%\licenses\Unicode.txt" >nul || exit /b 1
 if exist "%OUTPUT%\licenses\Gorilla-WebSocket.txt" attrib -r "%OUTPUT%\licenses\Gorilla-WebSocket.txt" || exit /b 1
 copy /y "%WEBSOCKET_MODULE%\LICENSE" "%OUTPUT%\licenses\Gorilla-WebSocket.txt" >nul || exit /b 1

@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"syscall"
 	"unsafe"
+
+	settings "codex-proxy-launcher/internal/options"
 )
 
 func launchAppInjected(command []string, env []string, detach bool, dllPath string) error {
@@ -22,6 +24,16 @@ func launchAppInjected(command []string, env []string, detach bool, dllPath stri
 	} else if running {
 		return fmt.Errorf("target application is already running (pid %d); close it completely before launching with spoofing", pid)
 	}
+
+	assets, err := ResolveHookAssets()
+	if err != nil {
+		return err
+	}
+	if dllPath != "" {
+		assets.DllX64 = dllPath
+	}
+	env = ApplyHookAssetsEnv(env, assets)
+	env = settings.SetValue(env, "CPL_MANAGED_LAUNCH", "1")
 
 	cmd := exec.Command(command[0], command[1:]...)
 	cmd.Env = env
@@ -57,29 +69,27 @@ func launchAppInjected(command []string, env []string, detach bool, dllPath stri
 		return err
 	}
 	defer syscall.CloseHandle(thread)
-	if err := requireAMD64Process(process); err != nil {
+	arch, err := InjectProcessByArch(uint32(cmd.Process.Pid), process, assets)
+	if err != nil {
 		var unsupported *unsupportedTargetArchitectureError
 		if errors.As(err, &unsupported) {
 			if err := resumeTargetThread(thread); err != nil {
 				return err
 			}
 			failed = false
-			logDebug("target architecture unsupported for native spoofing pid=%d processMachine=0x%04x nativeMachine=0x%04x; launched without native timezone/language hooks", cmd.Process.Pid, unsupported.processMachine, unsupported.nativeMachine)
+			logDebug("target architecture unsupported for native hooking pid=%d processMachine=0x%04x nativeMachine=0x%04x; launched without native hooks", cmd.Process.Pid, unsupported.processMachine, unsupported.nativeMachine)
 			if detach {
 				return nil
 			}
 			return cmd.Wait()
 		}
-		return err
-	}
-	if err := injectLibrary(process, dllPath); err != nil {
-		return fmt.Errorf("inject %s: %w", filepath.Base(dllPath), err)
+		return fmt.Errorf("inject hook DLL: %w", err)
 	}
 	if err := resumeTargetThread(thread); err != nil {
 		return err
 	}
 	failed = false
-	logDebug("spoof DLL injected pid=%d dll=%q", cmd.Process.Pid, dllPath)
+	logDebug("hook DLL injected pid=%d arch=%d dllX64=%q dllX86=%q", cmd.Process.Pid, arch, assets.DllX64, assets.DllX86)
 	if detach {
 		return nil
 	}

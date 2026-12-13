@@ -38,7 +38,11 @@ func newPackageLauncher(apps *discovery.Resolver) *packageLauncher {
 
 var packageEnvironmentKeys = []string{
 	"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "TZ", "LANG", "LC_ALL", "LANGUAGE",
-	settings.EnvSpoofTimezone, settings.EnvSpoofWindowsTZ, settings.EnvSpoofTerritory, settings.EnvSpoofLanguage, settings.EnvSpoofDLL, settings.EnvStrictChildInjection,
+	settings.EnvSpoofTimezone, settings.EnvSpoofWindowsTZ, settings.EnvSpoofTerritory, settings.EnvSpoofLanguage,
+	settings.EnvSpoofDLL, settings.EnvStrictChildInjection,
+	settings.EnvHookDLLX64, settings.EnvHookDLLX86, settings.EnvInjectorX64, settings.EnvInjectorX86,
+	settings.EnvProxyMode, settings.EnvRelayPort, settings.EnvControlPipe, settings.EnvSessionID,
+	settings.EnvRemoteDNS, settings.EnvBlockUDP, settings.EnvBlockIPv6, settings.EnvFakeIPNet, settings.EnvFakeIPMask,
 }
 
 var (

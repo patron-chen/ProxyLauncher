@@ -74,6 +74,18 @@ func runPackageContext(args []string) (handled bool, resultErr error) {
 			return true, fmt.Errorf("target environment mismatch for %s", key)
 		}
 	}
+	// 当商店应用启用了透明代理时，挂起阶段直接授予 AppContainer ACL 并尝试注入统一 Hook DLL
+	if strings.EqualFold(values[settings.EnvProxyMode], "transparent") {
+		if assets, assetErr := ResolveHookAssets(); assetErr == nil {
+			if injectHandle, openErr := syscall.OpenProcess(processCreateThread|processQueryLimitedInfo|processVMOperation|processVMWrite|processVMRead, false, result.PID); openErr == nil {
+				_, injectErr := InjectProcessByArch(result.PID, injectHandle, assets)
+				syscall.CloseHandle(injectHandle)
+				if injectErr != nil {
+					logDebug("packaged app hook injection skipped/failed pid=%d: %v", result.PID, injectErr)
+				}
+			}
+		}
+	}
 	threadValue, _, err := procOpenThread.Call(threadSuspendResume|threadQueryInformation, 0, uintptr(tid))
 	if threadValue == 0 {
 		return true, err
