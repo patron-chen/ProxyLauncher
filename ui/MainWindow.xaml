@@ -263,7 +263,7 @@
                         <DockPanel>
                             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBox x:Name="ProcessFilterBox" Width="210" Height="30" MinHeight="30"
+                                    <TextBox x:Name="ProcessFilterBox" Width="210" Height="32" MinHeight="32"
                                              TextChanged="ProcessFilterChanged" ToolTip="按名称、PID 或完整路径筛选" Margin="0,0,8,0" />
                                     <CheckBox x:Name="OnlyManagedFilterBox" Content="仅看已接管" Checked="ProcessFilterChanged"
                                               Unchecked="ProcessFilterChanged" Margin="0,0,8,0" />
@@ -314,7 +314,7 @@
                                         <ComboBoxItem Content="防直连" Tag="guard" />
                                         <ComboBoxItem Content="引擎" Tag="daemon" />
                                     </ComboBox>
-                                    <TextBox x:Name="LogSearchBox" Width="180" Height="30" MinHeight="30"
+                                    <TextBox x:Name="LogSearchBox" Width="180" Height="32" MinHeight="32"
                                              TextChanged="LogFilterChanged" ToolTip="按域名、PID 或关键词筛选" Margin="0,0,8,0" />
                                     <Button Content="复制日志" Click="CopyLogsClick" Padding="10,4" MinHeight="30" Margin="0,0,8,0" />
                                     <Button Content="清空" Click="ClearLogsClick" Padding="10,4" MinHeight="30" />

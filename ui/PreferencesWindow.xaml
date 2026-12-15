@@ -48,9 +48,9 @@
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Text="快捷栏网格" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" VerticalAlignment="Center" />
                                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                                        <TextBox x:Name="RowsBox" Width="56" Height="34" Padding="6,4" MaxLength="1" TextAlignment="Center" ToolTip="1–8" />
+                                        <TextBox x:Name="RowsBox" Width="56" Height="34" Padding="6,2" MaxLength="1" TextAlignment="Center" ToolTip="1–8" />
                                         <TextBlock Text="行" VerticalAlignment="Center" Margin="8,0,18,0" Foreground="{DynamicResource Muted}" />
-                                        <TextBox x:Name="ColumnsBox" Width="56" Height="34" Padding="6,4" MaxLength="1" TextAlignment="Center" ToolTip="1–8" />
+                                        <TextBox x:Name="ColumnsBox" Width="56" Height="34" Padding="6,2" MaxLength="1" TextAlignment="Center" ToolTip="1–8" />
                                         <TextBlock Text="列" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource Muted}" />
                                     </StackPanel>
                                 </Grid>

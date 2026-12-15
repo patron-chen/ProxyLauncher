@@ -223,9 +223,9 @@
         </Setter>
     </Style>
 
-    <!-- TextBox 自定义模板 -->
+    <!-- TextBox 自定义模板（TextBoxView 内部已消费 Padding，PART_ContentHost 不再重复叠加 Margin） -->
     <Style TargetType="TextBox">
-        <Setter Property="Padding" Value="10,4" />
+        <Setter Property="Padding" Value="10,2" />
         <Setter Property="MinHeight" Value="36" />
         <Setter Property="Background" Value="{DynamicResource Surface}" />
         <Setter Property="Foreground" Value="{DynamicResource Ink}" />
@@ -245,7 +245,6 @@
                             CornerRadius="8"
                             SnapsToDevicePixels="True">
                         <ScrollViewer x:Name="PART_ContentHost"
-                                      Margin="{TemplateBinding Padding}"
                                       Focusable="False"
                                       HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
                                       VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}"
@@ -562,6 +561,9 @@
                             <ToggleButton x:Name="HeaderSite"
                                           DockPanel.Dock="Top"
                                           IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                          Foreground="{TemplateBinding Foreground}"
+                                          Content="{TemplateBinding Header}"
+                                          ContentTemplate="{TemplateBinding HeaderTemplate}"
                                           Cursor="Hand"
                                           FocusVisualStyle="{x:Null}">
                                 <ToggleButton.Template>
@@ -575,7 +577,7 @@
                                                 <ContentPresenter ContentSource="Content"
                                                                   VerticalAlignment="Center"
                                                                   TextBlock.FontWeight="SemiBold"
-                                                                  TextBlock.Foreground="{DynamicResource Ink}" />
+                                                                  TextBlock.Foreground="{TemplateBinding Foreground}" />
                                                 <Path x:Name="Chevron"
                                                       Grid.Column="1"
                                                       Data="{StaticResource IconChevronDown}"
@@ -607,7 +609,6 @@
                                         </ControlTemplate.Triggers>
                                     </ControlTemplate>
                                 </ToggleButton.Template>
-                                <ContentPresenter Content="{TemplateBinding Header}" ContentTemplate="{TemplateBinding HeaderTemplate}" />
                             </ToggleButton>
                             <ContentPresenter x:Name="ExpandSite"
                                               Margin="12,0,12,12"
