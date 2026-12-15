@@ -42,6 +42,7 @@ func launchAppInjected(command []string, env []string, detach bool, dllPath stri
 	cmd.Stdin = os.Stdin
 	flags := uint32(createSuspended)
 	if detach {
+		cmd.Dir = filepath.Dir(target)
 		cmd.Stdout = nil
 		cmd.Stderr = nil
 		cmd.Stdin = nil

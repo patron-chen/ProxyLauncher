@@ -3,7 +3,9 @@
 
 #include <strsafe.h>
 
+#include <atomic>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "../third_party/detours/detours.h"
@@ -32,6 +34,21 @@ using IsWow64Process2Fn = BOOL(WINAPI*)(HANDLE, USHORT*, USHORT*);
 
 CreateProcessInternalWFn RealCreateProcessInternalW = nullptr;
 decltype(&CreateProcessW) RealCreateProcessW = nullptr;
+decltype(&ResumeThread) RealResumeThread = nullptr;
+
+// 调用方以 CREATE_SUSPENDED 启动的子进程信息，延迟至 ResumeThread 时注入，
+// 避免提前通过 CreateRemoteThread 唤醒 LdrInitializeThunk 破坏 Chromium/WebView2 沙箱初始化。
+struct PendingSuspendedChild
+{
+    DWORD pid = 0;
+    bool has_user_token = false;
+    bool cig_deferred = false;
+    std::wstring target_desc;
+};
+
+SRWLOCK g_pending_lock = SRWLOCK_INIT;
+std::unordered_map<DWORD, PendingSuspendedChild> g_pending_children;
+std::atomic<size_t> g_pending_count{0};
 
 enum class TargetArch
 {
@@ -314,6 +331,11 @@ bool IsManagedEnvironmentEntry(const wchar_t* entry, bool include_deferred_cig)
         return false;
     }
     const size_t length = static_cast<size_t>(equals - entry);
+    if (wcslen(kManagedLaunchMarkerKey) == length &&
+        _wcsnicmp(entry, kManagedLaunchMarkerKey, length) == 0)
+    {
+        return true;
+    }
     if (include_deferred_cig &&
         wcslen(kDeferredCigEnvKey) == length &&
         _wcsnicmp(entry, kDeferredCigEnvKey, length) == 0)
@@ -408,7 +430,8 @@ bool BuildChildEnvironment(
             if (equals)
             {
                 const size_t key_len = static_cast<size_t>(equals - cursor);
-                if (wcslen(kDeferredCigEnvKey) == key_len && _wcsnicmp(cursor, kDeferredCigEnvKey, key_len) == 0)
+                if ((wcslen(kDeferredCigEnvKey) == key_len && _wcsnicmp(cursor, kDeferredCigEnvKey, key_len) == 0) ||
+                    (wcslen(kManagedLaunchMarkerKey) == key_len && _wcsnicmp(cursor, kManagedLaunchMarkerKey, key_len) == 0))
                 {
                     skip = true;
                 }
@@ -506,6 +529,33 @@ BOOL HandleChildCreation(
             process_info);
     }
 
+    // Chromium/Edge/WebView2 沙箱 Broker 通过 CreateProcessAsUserW (user_token != nullptr) 创建受限令牌子进程
+    // （如 renderer / StorageService / gpu-process），并在返回后立即对其执行 DisableAppHelp 与 ntdll 拦截器补丁。
+    // 此类沙箱子进程在远程线程注入下会触发 SBOX_ERROR_DISABLING_APPHELP 或主线程未初始化前崩死；
+    // 除明确需要透明代理的 NetworkService 外，直接原样透传以保持沙箱完整性。
+    if (use_internal && (user_token != nullptr || restricted_token != nullptr))
+    {
+        const bool is_network_service = g_config.transparent_proxy_enabled &&
+            command_line != nullptr &&
+            wcsstr(command_line, L"network.mojom.NetworkService") != nullptr;
+        if (!is_network_service)
+        {
+            return RealCreateProcessInternalW(
+                user_token,
+                application_name,
+                command_line,
+                process_attributes,
+                thread_attributes,
+                inherit_handles,
+                creation_flags,
+                environment,
+                current_directory,
+                startup_info,
+                process_info,
+                restricted_token);
+        }
+    }
+
     const bool caller_suspended = (creation_flags & CREATE_SUSPENDED) != 0;
 
     // 检查并在创建期间临时剥离 CIG (BLOCK_NON_MICROSOFT_BINARIES)
@@ -566,6 +616,40 @@ BOOL HandleChildCreation(
         return FALSE;
     }
 
+    // 调用方主动以 CREATE_SUSPENDED 启动子进程（如 Chromium/Edge/WebView2 沙箱 Broker）时，
+    // 禁止在 CreateProcess 返回前执行 CreateRemoteThread，以免提前运行 LdrInitializeThunk
+    // 导致 DisableAppHelp / ntdll 拦截器初始化失败（SBOX_ERROR_DISABLING_APPHELP）。
+    // 将其登记后延后到 ResumeThread 时再注入；若未能挂接 ResumeThread 则仅在非受限令牌子进程上立即注入。
+    if (caller_suspended && RealResumeThread && process_info && process_info->dwThreadId != 0)
+    {
+        PendingSuspendedChild pending{};
+        pending.pid = process_info->dwProcessId;
+        pending.has_user_token = (user_token != nullptr) || (restricted_token != nullptr);
+        pending.cig_deferred = cig_deferral.IsDeferred();
+        if (application_name && application_name[0] != L'\0')
+        {
+            pending.target_desc = application_name;
+        }
+        else if (command_line && command_line[0] != L'\0')
+        {
+            pending.target_desc = command_line;
+        }
+        else
+        {
+            pending.target_desc = L"(null)";
+        }
+
+        AcquireSRWLockExclusive(&g_pending_lock);
+        if (g_pending_children.size() > 256)
+        {
+            g_pending_children.clear();
+        }
+        g_pending_children[process_info->dwThreadId] = std::move(pending);
+        g_pending_count.store(g_pending_children.size(), std::memory_order_release);
+        ReleaseSRWLockExclusive(&g_pending_lock);
+        return TRUE;
+    }
+
     const InjectionResult injection = InjectChildProcess(process_info->hProcess, process_info->dwProcessId);
     if (!injection.succeeded)
     {
@@ -604,6 +688,82 @@ BOOL HandleChildCreation(
     }
 
     return TRUE;
+}
+
+DWORD WINAPI HookResumeThread(HANDLE hThread)
+{
+    if (g_pending_count.load(std::memory_order_acquire) > 0 && hThread)
+    {
+        const DWORD tid = GetThreadId(hThread);
+        if (tid != 0)
+        {
+            PendingSuspendedChild pending{};
+            bool found = false;
+            AcquireSRWLockExclusive(&g_pending_lock);
+            auto it = g_pending_children.find(tid);
+            if (it != g_pending_children.end())
+            {
+                pending = std::move(it->second);
+                g_pending_children.erase(it);
+                g_pending_count.store(g_pending_children.size(), std::memory_order_release);
+                found = true;
+            }
+            ReleaseSRWLockExclusive(&g_pending_lock);
+
+            if (found)
+            {
+                // 对使用受限/沙箱令牌（CreateProcessAsUserW）创建的子进程（如 WebView2 renderer / StorageService），
+                // 若此时已完成沙箱 ntdll 拦截器布置，仍尝试注入；但沙箱受限进程若因 ACG/受限令牌失败，
+                // 避免在 ResumeThread 阶段误杀沙箱渲染或存储进程。
+                const DWORD access = PROCESS_CREATE_THREAD | PROCESS_QUERY_LIMITED_INFORMATION |
+                    PROCESS_VM_OPERATION | PROCESS_VM_WRITE | PROCESS_VM_READ | PROCESS_TERMINATE;
+                HANDLE proc = OpenProcess(access, FALSE, pending.pid);
+                if (!proc)
+                {
+                    proc = OpenProcess(
+                        PROCESS_CREATE_THREAD | PROCESS_QUERY_LIMITED_INFORMATION |
+                            PROCESS_VM_OPERATION | PROCESS_VM_WRITE | PROCESS_VM_READ,
+                        FALSE,
+                        pending.pid);
+                }
+
+                if (proc)
+                {
+                    const InjectionResult injection = InjectChildProcess(proc, pending.pid);
+                    if (!injection.succeeded)
+                    {
+                        const bool should_terminate = g_config.strict_child_injection && !pending.has_user_token;
+                        wchar_t detail[1024]{};
+                        StringCchPrintfW(
+                            detail,
+                            ARRAYSIZE(detail),
+                            L"deferred child injection failed (%s) childPid=%lu userToken=%d cigDeferred=%d remoteExit=0x%08lX app=%s",
+                            should_terminate ? L"terminated" : L"continued",
+                            pending.pid,
+                            pending.has_user_token ? 1 : 0,
+                            pending.cig_deferred ? 1 : 0,
+                            injection.remote_exit_code,
+                            pending.target_desc.c_str());
+                        LogDiagnostic(injection.stage, injection.error, detail);
+
+                        if (should_terminate)
+                        {
+                            TerminateProcess(proc, ERROR_DLL_INIT_FAILED);
+                            CloseHandle(proc);
+                            SetLastError(ERROR_DLL_INIT_FAILED);
+                            return static_cast<DWORD>(-1);
+                        }
+                    }
+                    CloseHandle(proc);
+                }
+                else
+                {
+                    LogDiagnostic(L"OpenProcess(DeferredResume)", GetLastError(), pending.target_desc.c_str());
+                }
+            }
+        }
+    }
+    return RealResumeThread(hThread);
 }
 
 BOOL WINAPI HookCreateProcessInternalW(
@@ -668,6 +828,9 @@ BOOL WINAPI HookCreateProcessW(
 
 void LoadProcessAndProxyConfig()
 {
+    // 消费并清除宿主启动标记，防止子进程复制父环境块时误触发 HasManagedLaunchOverride 跳过注入
+    SetEnvironmentVariableW(kManagedLaunchMarkerKey, nullptr);
+
     g_config.strict_child_injection = ReadBoolEnvironment(L"CPL_SPOOF_STRICT_CHILD_INJECTION", true);
     ReadEnvironment(L"CPL_HOOK_DLL_X64", g_config.hook_dll_x64, ARRAYSIZE(g_config.hook_dll_x64));
     ReadEnvironment(L"CPL_HOOK_DLL_X86", g_config.hook_dll_x86, ARRAYSIZE(g_config.hook_dll_x86));
@@ -735,8 +898,28 @@ bool AttachProcessHooks()
     {
         return true;
     }
-    // 优先挂接底层 kernelbase!CreateProcessInternalW 以统一覆盖 CreateProcessA/W/AsUser
+    // 挂接 ResumeThread 以延迟注入调用方以 CREATE_SUSPENDED 启动的子进程（兼容 Chromium/WebView2 沙箱）
     HMODULE kernelbase = GetModuleHandleW(L"kernelbase.dll");
+    FARPROC resume_proc = kernelbase ? GetProcAddress(kernelbase, "ResumeThread") : nullptr;
+    if (!resume_proc)
+    {
+        HMODULE kernel32 = GetModuleHandleW(L"kernel32.dll");
+        resume_proc = kernel32 ? GetProcAddress(kernel32, "ResumeThread") : nullptr;
+    }
+    if (resume_proc)
+    {
+        RealResumeThread = reinterpret_cast<decltype(&ResumeThread)>(resume_proc);
+        const LONG resume_status = DetourAttach(
+            reinterpret_cast<PVOID*>(&RealResumeThread),
+            reinterpret_cast<PVOID>(HookResumeThread));
+        if (resume_status != NO_ERROR)
+        {
+            LogDiagnostic(L"DetourAttach(ResumeThread)", static_cast<DWORD>(resume_status), L"resume hook attach failed");
+            RealResumeThread = nullptr;
+        }
+    }
+
+    // 优先挂接底层 kernelbase!CreateProcessInternalW 以统一覆盖 CreateProcessA/W/AsUser
     FARPROC proc = kernelbase ? GetProcAddress(kernelbase, "CreateProcessInternalW") : nullptr;
     if (proc)
     {

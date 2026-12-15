@@ -60,6 +60,9 @@ func launchExecutable(options settings.Options, command, env []string, resolveDL
 	cmd.Stderr = os.Stderr
 	cmd.Stdin = os.Stdin
 	if options.Detach {
+		if absTarget, absErr := filepath.Abs(command[0]); absErr == nil {
+			cmd.Dir = filepath.Dir(absTarget)
+		}
 		cmd.Stdout = nil
 		cmd.Stderr = nil
 		cmd.Stdin = nil
